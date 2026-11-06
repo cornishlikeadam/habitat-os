@@ -4,6 +4,10 @@ Habitat OS is a shared application workspace built with multiple AI agents.
 
 **Before making changes, read [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md).** It is the source of truth for Chatham geometry, layout behavior, accessibility assumptions, and the two furniture configurations.
 
+## Live prototype
+
+[Open the Chatham Dorm experience](https://habitat-os-roan.vercel.app)
+
 ## Stack
 
 - Next.js App Router with TypeScript
@@ -23,6 +27,15 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 Start in `src/app/page.tsx`.
+
+The current page includes:
+
+- A procedural React Three Fiber model of the Chatham existing conditions.
+- Orbit navigation plus a pointer-lock Walk mode using WASD or arrow keys.
+- The documented room shell, openings, kitchenette, bath fixtures, and major as-found furniture.
+- Ambient and north-window daylight lighting.
+
+Spatial geometry, dimensions, materials, camera positions, lighting, and furniture transforms live in [`src/data/chatham-room.json`](src/data/chatham-room.json). Layouts can be added or swapped there without changing the scene component.
 
 ## Project checks
 

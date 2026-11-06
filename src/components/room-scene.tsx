@@ -1,0 +1,462 @@
+"use client";
+
+import { OrbitControls, PointerLockControls, SoftShadows } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { MathUtils, Vector3 } from "three";
+import roomData from "@/data/chatham-room.json";
+import type {
+  BoxPart,
+  MaterialKey,
+  RoomConfig,
+  SceneObject,
+  Vector3Tuple,
+  ViewMode,
+} from "@/types/room";
+
+const room = roomData as unknown as RoomConfig;
+
+interface RoomSceneProps {
+  entered: boolean;
+  mode: ViewMode;
+  onLockChange: (locked: boolean) => void;
+}
+
+function RoomMaterial({
+  materialKey,
+  roughness = 0.72,
+}: {
+  materialKey: MaterialKey;
+  roughness?: number;
+}) {
+  const isGlass = materialKey === "glass";
+  return (
+    <meshStandardMaterial
+      color={room.palette[materialKey]}
+      roughness={isGlass ? 0.18 : roughness}
+      metalness={materialKey === "metal" ? 0.35 : 0}
+      transparent={isGlass}
+      opacity={isGlass ? 0.42 : 1}
+    />
+  );
+}
+
+function BoxMesh({
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  size,
+  material,
+  castShadow = true,
+  receiveShadow = true,
+}: {
+  position?: Vector3Tuple;
+  rotation?: Vector3Tuple;
+  size: Vector3Tuple;
+  material: MaterialKey;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+}) {
+  return (
+    <mesh
+      position={position}
+      rotation={rotation}
+      castShadow={castShadow}
+      receiveShadow={receiveShadow}
+    >
+      <boxGeometry args={size} />
+      <RoomMaterial materialKey={material} />
+    </mesh>
+  );
+}
+
+function ArchitecturalBox({
+  part,
+  mode,
+  cutaway = false,
+}: {
+  part: BoxPart;
+  mode: ViewMode;
+  cutaway?: boolean;
+}) {
+  if (part.visibleIn && part.visibleIn !== mode) return null;
+
+  if (cutaway && mode === "orbit") {
+    if (part.position[1] > 1.5) return null;
+    const cutHeight = Math.min(part.size[1], 1.22);
+    const position: Vector3Tuple = [
+      part.position[0],
+      part.size[1] > 1.22 ? cutHeight / 2 : part.position[1],
+      part.position[2],
+    ];
+    const size: Vector3Tuple = [part.size[0], cutHeight, part.size[2]];
+    return <BoxMesh position={position} size={size} material={part.material} />;
+  }
+
+  return (
+    <BoxMesh position={part.position} size={part.size} material={part.material} />
+  );
+}
+
+function WindowObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  const frame = Math.min(width, height) * 0.055;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material="glass" castShadow={false} />
+      <BoxMesh position={[0, height / 2, 0]} size={[width + frame, frame, depth * 1.9]} material="frame" />
+      <BoxMesh position={[0, -height / 2, 0]} size={[width + frame, frame, depth * 1.9]} material="frame" />
+      <BoxMesh position={[width / 2, 0, 0]} size={[frame, height, depth * 1.9]} material="frame" />
+      <BoxMesh position={[-width / 2, 0, 0]} size={[frame, height, depth * 1.9]} material="frame" />
+      <BoxMesh position={[0, 0, 0]} size={[frame * 0.7, height, depth * 1.7]} material="frame" />
+    </group>
+  );
+}
+
+function DoorObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material={object.material} />
+      <mesh position={[width * 0.36, 0, depth * 0.72]} castShadow>
+        <sphereGeometry args={[0.045, 18, 18]} />
+        <RoomMaterial materialKey="metal" roughness={0.3} />
+      </mesh>
+      <BoxMesh position={[0, height * 0.39, depth * 0.6]} size={[width * 0.82, 0.025, depth * 0.35]} material="oak" />
+    </group>
+  );
+}
+
+function BedObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  const accent = object.accentMaterial ?? "oakLight";
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh position={[0, -height * 0.33, 0]} size={[width, height * 0.24, depth]} material={accent} />
+      <BoxMesh position={[0, -height * 0.04, 0]} size={[width * 0.96, height * 0.34, depth * 0.96]} material={object.material} />
+      <BoxMesh position={[0, height * 0.18, -depth * 0.34]} size={[width * 0.72, height * 0.16, depth * 0.2]} material="ceiling" />
+      <BoxMesh position={[0, height * 0.17, depth * 0.49]} size={[width, height * 0.85, 0.055]} material={accent} />
+    </group>
+  );
+}
+
+function DeskObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  const leg = 0.045;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh position={[0, height * 0.43, 0]} size={[width, 0.08, depth]} material={object.material} />
+      {[-1, 1].flatMap((xSign) =>
+        [-1, 1].map((zSign) => (
+          <BoxMesh
+            key={`${xSign}-${zSign}`}
+            position={[xSign * (width / 2 - leg), -height * 0.02, zSign * (depth / 2 - leg)]}
+            size={[leg, height * 0.86, leg]}
+            material="frame"
+          />
+        )),
+      )}
+    </group>
+  );
+}
+
+function ChairObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  const leg = 0.04;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh position={[0, -height * 0.08, 0]} size={[width, 0.1, depth]} material={object.material} />
+      <BoxMesh position={[0, height * 0.26, -depth * 0.43]} size={[width, height * 0.58, 0.09]} material={object.material} />
+      {[-1, 1].flatMap((xSign) =>
+        [-1, 1].map((zSign) => (
+          <BoxMesh
+            key={`${xSign}-${zSign}`}
+            position={[xSign * (width / 2 - leg), -height * 0.3, zSign * (depth / 2 - leg)]}
+            size={[leg, height * 0.44, leg]}
+            material="frame"
+          />
+        )),
+      )}
+    </group>
+  );
+}
+
+function TableObject({ object }: { object: SceneObject }) {
+  const [width, height] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <mesh position={[0, height * 0.42, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[width / 2, width / 2, 0.075, 36]} />
+        <RoomMaterial materialKey={object.material} />
+      </mesh>
+      <mesh position={[0, -height * 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.055, 0.07, height * 0.86, 18]} />
+        <RoomMaterial materialKey="frame" />
+      </mesh>
+      <mesh position={[0, -height * 0.45, 0]} castShadow>
+        <cylinderGeometry args={[width * 0.22, width * 0.26, 0.045, 24]} />
+        <RoomMaterial materialKey="frame" />
+      </mesh>
+    </group>
+  );
+}
+
+function LoungeObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  const isSofa = object.kind === "sofa";
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh position={[0, -height * 0.22, 0]} size={[width, height * 0.34, depth]} material="upholsteryDark" />
+      <BoxMesh position={[0, -height * 0.02, -depth * 0.02]} size={[width * 0.78, height * 0.16, depth * 0.72]} material={object.material} />
+      <BoxMesh position={[0, height * 0.26, depth * 0.38]} size={[width, height * 0.66, depth * 0.2]} material={object.material} />
+      <BoxMesh position={[-width * 0.45, 0, 0]} size={[width * (isSofa ? 0.1 : 0.14), height * 0.52, depth]} material={object.material} />
+      <BoxMesh position={[width * 0.45, 0, 0]} size={[width * (isSofa ? 0.1 : 0.14), height * 0.52, depth]} material={object.material} />
+    </group>
+  );
+}
+
+function StorageObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material={object.material} />
+      <BoxMesh position={[0, 0, -depth / 2 - 0.008]} size={[0.025, height * 0.88, 0.018]} material="frame" />
+      <mesh position={[width * 0.12, 0, -depth / 2 - 0.026]}>
+        <sphereGeometry args={[0.025, 14, 14]} />
+        <RoomMaterial materialKey="metal" roughness={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+function KitchenetteObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material="wall" />
+      <BoxMesh position={[0, height / 2 + 0.035, 0]} size={[width + 0.07, 0.07, depth + 0.06]} material={object.material} />
+      <BoxMesh position={[0, height / 2 + 0.072, 0]} size={[width * 0.62, 0.018, depth * 0.48]} material={object.accentMaterial ?? "metal"} />
+    </group>
+  );
+}
+
+function VanityObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material="wall" />
+      <BoxMesh position={[0, height / 2 + 0.025, 0]} size={[width + 0.05, 0.05, depth + 0.04]} material={object.material} />
+      <mesh position={[0, height / 2 + 0.055, 0]}>
+        <cylinderGeometry args={[width * 0.27, width * 0.27, 0.03, 24]} />
+        <RoomMaterial materialKey={object.accentMaterial ?? "ceramic"} />
+      </mesh>
+    </group>
+  );
+}
+
+function ToiletObject({ object }: { object: SceneObject }) {
+  const [width, height, depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <mesh position={[0, -height * 0.14, depth * 0.09]} castShadow receiveShadow>
+        <cylinderGeometry args={[width * 0.46, width * 0.38, height * 0.42, 28]} />
+        <RoomMaterial materialKey={object.material} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, height * 0.04, depth * 0.08]} castShadow>
+        <torusGeometry args={[width * 0.31, 0.038, 12, 28]} />
+        <RoomMaterial materialKey={object.material} roughness={0.25} />
+      </mesh>
+      <BoxMesh position={[0, height * 0.19, -depth * 0.31]} size={[width * 0.9, height * 0.58, depth * 0.23]} material={object.material} />
+    </group>
+  );
+}
+
+function ShowerObject({ object }: { object: SceneObject }) {
+  const [width, , depth] = object.size;
+  return (
+    <group position={object.position} rotation={object.rotation}>
+      <BoxMesh size={object.size} material={object.material} />
+      <BoxMesh
+        position={[width * 0.28, 0.78, -depth / 2]}
+        size={[width * 0.44, 1.55, 0.025]}
+        material={object.accentMaterial ?? "glass"}
+        castShadow={false}
+      />
+      <BoxMesh
+        position={[0, 0.06, -depth / 2]}
+        size={[width, 0.12, 0.08]}
+        material="ceramic"
+      />
+      <BoxMesh
+        position={[0, 0.74, depth / 2 - 0.025]}
+        size={[width, 1.48, 0.05]}
+        material="tile"
+      />
+      <mesh position={[width * 0.38, 0.95, depth * 0.39]}>
+        <cylinderGeometry args={[0.018, 0.018, 1.25, 12]} />
+        <RoomMaterial materialKey="metal" roughness={0.25} />
+      </mesh>
+      <mesh position={[width * 0.27, 1.54, depth * 0.36]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.095, 0.045, 0.18, 18]} />
+        <RoomMaterial materialKey="metal" roughness={0.2} />
+      </mesh>
+    </group>
+  );
+}
+
+function SceneObjectRenderer({ object }: { object: SceneObject }) {
+  switch (object.kind) {
+    case "window": return <WindowObject object={object} />;
+    case "door": return <DoorObject object={object} />;
+    case "bed": return <BedObject object={object} />;
+    case "desk": return <DeskObject object={object} />;
+    case "chair": return <ChairObject object={object} />;
+    case "table": return <TableObject object={object} />;
+    case "armchair":
+    case "sofa": return <LoungeObject object={object} />;
+    case "cabinet":
+    case "wardrobe": return <StorageObject object={object} />;
+    case "kitchenette": return <KitchenetteObject object={object} />;
+    case "vanity": return <VanityObject object={object} />;
+    case "toilet": return <ToiletObject object={object} />;
+    case "shower": return <ShowerObject object={object} />;
+    default:
+      return (
+        <group position={object.position} rotation={object.rotation}>
+          <BoxMesh size={object.size} material={object.material} />
+        </group>
+      );
+  }
+}
+
+function CameraPlacement({ entered, mode }: { entered: boolean; mode: ViewMode }) {
+  const { camera } = useThree();
+  useEffect(() => {
+    const position = !entered
+      ? room.camera.overviewPosition
+      : mode === "walk"
+        ? room.camera.walkPosition
+        : room.camera.orbitPosition;
+    const target = !entered
+      ? room.camera.overviewTarget
+      : mode === "walk"
+        ? room.camera.walkLookAt
+        : room.camera.orbitTarget;
+    camera.position.set(...position);
+    camera.lookAt(...target);
+  }, [camera, entered, mode]);
+  return null;
+}
+
+/* eslint-disable react-hooks/immutability -- Three.js controls update mutable vectors and camera transforms inside the R3F frame loop. */
+function FirstPersonController({ active, onLockChange }: { active: boolean; onLockChange: (locked: boolean) => void }) {
+  const { camera } = useThree();
+  const locked = useRef(false);
+  const pressed = useRef<Set<string>>(new Set());
+  const forward = useMemo(() => new Vector3(), []);
+  const right = useMemo(() => new Vector3(), []);
+  const movement = useMemo(() => new Vector3(), []);
+  const up = useMemo(() => new Vector3(0, 1, 0), []);
+
+  useEffect(() => {
+    if (!active) {
+      pressed.current.clear();
+      locked.current = false;
+      onLockChange(false);
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
+        event.preventDefault();
+        pressed.current.add(event.code);
+      }
+    };
+    const handleKeyUp = (event: KeyboardEvent) => pressed.current.delete(event.code);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, [active, onLockChange]);
+
+  useFrame((_, delta) => {
+    if (!active || !locked.current) return;
+    const keys = pressed.current;
+    const forwardInput = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
+    const sideInput = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+    if (forwardInput === 0 && sideInput === 0) return;
+
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
+    right.crossVectors(forward, up).normalize();
+    movement.set(0, 0, 0).addScaledVector(forward, forwardInput).addScaledVector(right, sideInput).normalize().multiplyScalar(room.camera.walkSpeed * Math.min(delta, 0.05));
+    camera.position.add(movement);
+    camera.position.x = MathUtils.clamp(camera.position.x, room.camera.walkBounds.minX, room.camera.walkBounds.maxX);
+    camera.position.z = MathUtils.clamp(camera.position.z, room.camera.walkBounds.minZ, room.camera.walkBounds.maxZ);
+    camera.position.y = room.camera.walkPosition[1];
+  });
+
+  return (
+    <PointerLockControls
+      enabled={active}
+      selector="#room-canvas"
+      onLock={() => {
+        locked.current = true;
+        onLockChange(true);
+      }}
+      onUnlock={() => {
+        locked.current = false;
+        pressed.current.clear();
+        onLockChange(false);
+      }}
+    />
+  );
+}
+/* eslint-enable react-hooks/immutability */
+
+export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
+  const layout = room.layouts[room.activeLayout];
+  return (
+    <>
+      <color attach="background" args={["#d9dfdb"]} />
+      <fog attach="fog" args={["#d9dfdb", 13, 24]} />
+      <SoftShadows size={18} samples={12} focus={0.45} />
+      <ambientLight color={room.lighting.ambient.color} intensity={room.lighting.ambient.intensity} />
+      <directionalLight
+        castShadow
+        color={room.lighting.daylight.color}
+        intensity={room.lighting.daylight.intensity}
+        position={room.lighting.daylight.position}
+        shadow-mapSize-width={room.lighting.daylight.shadowMapSize}
+        shadow-mapSize-height={room.lighting.daylight.shadowMapSize}
+        shadow-camera-near={0.5}
+        shadow-camera-far={24}
+        shadow-camera-left={-8}
+        shadow-camera-right={8}
+        shadow-camera-top={8}
+        shadow-camera-bottom={-8}
+      />
+      <group>
+        {room.surfaces.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} />)}
+        {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} cutaway />)}
+        {room.openings.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
+        {room.fixedElements.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
+        {layout.furniture.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
+      </group>
+      <CameraPlacement entered={entered} mode={mode} />
+      <OrbitControls
+        enabled={entered && mode === "orbit"}
+        makeDefault={mode === "orbit"}
+        target={room.camera.orbitTarget}
+        minDistance={4.6}
+        maxDistance={14}
+        minPolarAngle={0.32}
+        maxPolarAngle={Math.PI / 2.08}
+        enableDamping
+        dampingFactor={0.065}
+      />
+      <FirstPersonController active={entered && mode === "walk"} onLockChange={onLockChange} />
+    </>
+  );
+}
