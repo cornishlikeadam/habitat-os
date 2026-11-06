@@ -2,6 +2,13 @@
 
 These rules apply to every human or AI agent working in this repository.
 
+## Mandatory first step
+
+- Read `PROJECT_BRIEF.md` in full before planning, prompting, designing, or editing anything.
+- Treat `PROJECT_BRIEF.md` as the product and spatial source of truth. If implementation and brief conflict, stop and resolve the conflict explicitly.
+- Begin every delegated agent prompt or subtask with: **"Read `PROJECT_BRIEF.md` first and treat it as the source of truth."**
+- Re-read the brief after pulling changes that modify it.
+
 ## Source of truth
 
 - Treat GitHub and the `main` branch as the durable project record.
@@ -23,6 +30,7 @@ These rules apply to every human or AI agent working in this repository.
 - Never commit secrets, credentials, access tokens, private keys, dependency caches, or machine-specific files.
 - Add generated output only when it is an intentional deliverable or needed for review.
 - Update `README.md` when setup, structure, or major behavior changes.
+- Update `PROJECT_BRIEF.md` when verified dimensions, layout decisions, or accessibility assumptions change.
 - Before handoff, run the relevant checks and report the branch, commit, verification, and remaining work.
 
 ## Safety

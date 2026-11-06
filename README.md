@@ -2,6 +2,8 @@
 
 Habitat OS is a shared application workspace built with multiple AI agents.
 
+**Before making changes, read [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md).** It is the source of truth for Chatham geometry, layout behavior, accessibility assumptions, and the two furniture configurations.
+
 ## Stack
 
 - Next.js App Router with TypeScript
