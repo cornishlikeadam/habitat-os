@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
+import moveInDay from "@/data/move-in-day.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
 import { canWalk } from "@/lib/walk-boundary";
 import type {
@@ -53,6 +54,9 @@ interface RoomSceneProps {
   entered: boolean;
   mode: ViewMode;
   onLockChange: (locked: boolean) => void;
+  storyStep: string | null;
+  storyStepStarted: number;
+  showAvatar: boolean;
 }
 
 function RoomMaterial({
@@ -433,14 +437,15 @@ function MobilityOverlay() {
   return <group>
     <Line points={circle} color={circleBlocked ? "#e69a32" : "#168275"} lineWidth={3} />
     {[-half, half].map((x) => <Line key={x} points={[[x, 0.05, spec.routeStart[2]], [x, 0.05, spec.routeEnd[2]]]} color={routeBlocked ? "#e69a32" : "#168275"} lineWidth={3} />)}
-    <Html position={spec.turningCenter} center distanceFactor={10}><div className="overlay-label">60 in turning target<br />{circleBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
-    <Html position={spec.routeEnd} center distanceFactor={10}><div className="overlay-label">36 in main-room route target<br />{routeBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
+    <Html position={spec.turningCenter} center distanceFactor={10}><div className="overlay-label">Illustrative: 60 in turning target<br />{circleBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
+    <Html position={spec.routeEnd} center distanceFactor={10}><div className="overlay-label">Illustrative: 36 in main-room route target<br />{routeBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
   </group>;
 }
 
-function CameraPlacement({ entered, mode }: { entered: boolean; mode: ViewMode }) {
+function CameraPlacement({ entered, mode, storyStep }: { entered: boolean; mode: ViewMode; storyStep: string | null }) {
   const { camera } = useThree();
   useEffect(() => {
+    if (storyStep) return;
     const position = !entered
       ? room.camera.overviewPosition
       : mode === "walk"
@@ -453,8 +458,57 @@ function CameraPlacement({ entered, mode }: { entered: boolean; mode: ViewMode }
         : room.camera.orbitTarget;
     camera.position.set(...position);
     camera.lookAt(...target);
-  }, [camera, entered, mode]);
+  }, [camera, entered, mode, storyStep]);
   return null;
+}
+
+function StoryCamera({ step, started }: { step: string | null; started: number }) {
+  const { camera } = useThree();
+  useFrame(() => {
+    if (!step) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (step === "arrival" || step === "door") {
+      camera.position.set(-0.35, 1.62, 7.2); camera.lookAt(-0.35, 1.5, 3.8);
+    } else if (step === "enter") {
+      const progress = reduced ? 1 : Math.min(1, (performance.now() - started) / 5000);
+      camera.position.set(-0.35, 1.62, 7.2 - 5.4 * progress); camera.lookAt(-0.35, 1.5, -2.0);
+    } else {
+      const target = new Vector3(...room.camera.orbitPosition);
+      camera.position.lerp(target, reduced ? 1 : 0.035);
+      camera.lookAt(...room.camera.orbitTarget);
+    }
+  });
+  return null;
+}
+
+function StoryReachZone() {
+  const [x, z] = moveInDay.workstationApproach.center;
+  const [w, d] = moveInDay.workstationApproach.size;
+  return <group>
+    <Line points={[[x-w/2,0.07,z-d/2],[x+w/2,0.07,z-d/2],[x+w/2,0.07,z+d/2],[x-w/2,0.07,z+d/2],[x-w/2,0.07,z-d/2]]} color="#dd9a30" lineWidth={3} />
+    <Html position={[x, 0.12, z]} center distanceFactor={10}><div className="overlay-label">Illustrative: 30 × 48 in clear floor<br />at workstation reach zone<br />Reach and access unverified</div></Html>
+  </group>;
+}
+
+function ResidentAvatar() {
+  const root = useRef<Group>(null);
+  const left = useRef<Group>(null); const right = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    if (!root.current) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = reduced ? 0 : clock.elapsedTime;
+    root.current.position.z = 1.35 - (Math.sin(t * 0.45) + 1) * 0.7;
+    root.current.rotation.y = Math.cos(t * 0.45) > 0 ? Math.PI : 0;
+    if (left.current && right.current) { left.current.rotation.x = reduced ? 0 : Math.sin(t * 3) * 0.45; right.current.rotation.x = -left.current.rotation.x; }
+  });
+  return <group ref={root} position={[0, 0, 1.35]}>
+    <mesh position={[0, 1.52, 0]} castShadow><sphereGeometry args={[0.11, 16, 12]} /><meshStandardMaterial color="#a66c4c" roughness={0.85} /></mesh>
+    <mesh position={[0, 1.15, 0]} castShadow><capsuleGeometry args={[0.16, 0.4, 4, 10]} /><meshStandardMaterial color="#435b75" roughness={0.9} /></mesh>
+    <group ref={left} position={[-0.09, 0.65, 0]}><mesh position={[0,-0.32,0]} castShadow><capsuleGeometry args={[0.065,0.52,4,8]} /><meshStandardMaterial color="#343b40" /></mesh></group>
+    <group ref={right} position={[0.09, 0.65, 0]}><mesh position={[0,-0.32,0]} castShadow><capsuleGeometry args={[0.065,0.52,4,8]} /><meshStandardMaterial color="#343b40" /></mesh></group>
+    <mesh position={[-0.23,1.14,0]} rotation={[0,0,-0.12]} castShadow><capsuleGeometry args={[0.055,0.42,4,8]} /><meshStandardMaterial color="#435b75" /></mesh>
+    <mesh position={[0.23,1.14,0]} rotation={[0,0,0.12]} castShadow><capsuleGeometry args={[0.055,0.42,4,8]} /><meshStandardMaterial color="#435b75" /></mesh>
+  </group>;
 }
 
 function CameraZoom() {
@@ -540,7 +594,7 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
 }
 /* eslint-enable react-hooks/immutability */
 
-export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
+export function RoomScene({ entered, mode, onLockChange, storyStep, storyStepStarted, showAvatar }: RoomSceneProps) {
   const orbitRef = useRef<OrbitControlsImpl>(null);
   const previousOrbit = useRef(useRoomStore.getState().cameraOrbit);
   useFrame(() => {
@@ -555,6 +609,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
   });
   const furniture = useRoomStore((s) => s.furniture);
   const dragging = useRoomStore((s) => s.dragging);
+  const renderMode = storyStep && ["layout", "clearance", "finish"].includes(storyStep) ? "orbit" : mode;
   return (
     <>
       <color attach="background" args={["#d9dfdb"]} />
@@ -577,18 +632,21 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         shadow-camera-bottom={-8}
       />
       <group>
-        {room.surfaces.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} />)}
-        {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} cutaway />)}
+        {room.surfaces.map((part) => <ArchitecturalBox key={part.id} part={part} mode={renderMode} />)}
+        {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={renderMode} cutaway />)}
         {room.openings.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
         {room.fixedElements.filter((object) => object.id !== "wardrobe").map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
         {furniture.map((object) => <MovableFurniture key={object.id} object={object} enabled={entered && mode === "orbit"} />)}
         <MobilityOverlay />
+        {storyStep === "clearance" && <StoryReachZone />}
+        {showAvatar && <ResidentAvatar />}
       </group>
-      <CameraPlacement entered={entered} mode={mode} />
+      <CameraPlacement entered={entered} mode={mode} storyStep={storyStep} />
+      <StoryCamera step={storyStep} started={storyStepStarted} />
       <CameraZoom />
       <OrbitControls
         ref={orbitRef}
-        enabled={entered && mode === "orbit" && !dragging}
+        enabled={entered && mode === "orbit" && !dragging && !storyStep}
         makeDefault={mode === "orbit"}
         target={room.camera.orbitTarget}
         minDistance={4.6}
@@ -598,7 +656,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         enableDamping
         dampingFactor={0.065}
       />
-      <FirstPersonController active={entered && mode === "walk"} onLockChange={onLockChange} />
+      <FirstPersonController active={entered && mode === "walk" && !storyStep} onLockChange={onLockChange} />
       <ContactShadows position={[0, 0.012, 0]} width={4.48} height={5.61} far={2.5} resolution={256} opacity={0.46} blur={2.5} color="#3a3029" />
       <EffectComposer enableNormalPass resolutionScale={0.5} multisampling={0}>
         <SSAO samples={16} rings={3} radius={0.025} intensity={0.7} luminanceInfluence={0.7} worldDistanceThreshold={0.4} worldDistanceFalloff={0.2} worldProximityThreshold={0.08} worldProximityFalloff={0.06} />

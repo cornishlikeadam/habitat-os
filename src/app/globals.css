@@ -258,6 +258,13 @@ button:focus-visible {
 .hand-video canvas { pointer-events: none; }
 .hand-pointer { display: none; position: absolute; z-index: 6; width: 28px; height: 28px; border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 7px #222; transform: translate(-50%, -50%); pointer-events: none; }
 .hand-pointer.is-near { border-color: #f4a83b; background: rgba(244,168,59,.3); }
+.story-start { margin-left: 1rem; padding: .7rem; color: var(--ink); border: 0; border-bottom: 1px solid currentColor; background: var(--paper-soft); cursor: pointer; font-weight: 700; }
+.story-panel { position: absolute; z-index: 5; bottom: 2rem; left: clamp(1.1rem, 3.2vw, 3.6rem); width: min(29rem, calc(100vw - 2.2rem)); padding: 1.1rem 1.25rem; border-radius: 10px; color: var(--ink); background: var(--paper-soft); box-shadow: 0 12px 34px rgba(32,40,38,.16); }
+.story-panel strong { font-family: var(--font-display), sans-serif; font-size: 1.5rem; }
+.story-panel p { margin: .4rem 0 .8rem; font-size: .9rem; line-height: 1.5; }
+.story-panel label { display: block; margin-bottom: .8rem; font-size: .8rem; }
+.story-panel input { margin-right: .4rem; }
+.story-panel button { padding: .55rem .8rem; border: 0; border-radius: 6px; color: var(--paper); background: var(--teal-dark); cursor: pointer; }
 .layout-panel p { margin: .7rem 0 0; line-height: 1.4; }
 .door-button { width: 100%; }
 .overlay-label { padding: .35rem .5rem; color: #202826; background: #f2efe7; font: 600 12px/1.3 sans-serif; white-space: nowrap; border-radius: 4px; }

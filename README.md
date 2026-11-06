@@ -39,6 +39,7 @@ The current page includes:
 - Layout A and a mobility-focused Layout B; select and drag furniture, including the wardrobe and lounge seating, in Orbit view or use directional controls and the 360-degree rotation slider.
 - Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
 - An operable entry door.
+- Move-In Day is a 30.5-second JSON-scripted tour. It opens the entry, moves into the room, selects Layout B, and temporarily shows illustrative clearance and workstation approach targets. A stylized, procedural resident can be shown or hidden. On completion or early finish, the tour leaves Layout B selected, the entry door open, the bathroom door closed, camera zoom reset, and the overlays hidden; the resident toggle retains its chosen state.
 - The bathroom door can be opened from the room panel or with E nearby in Walk mode; the walkable area includes the entry and bathroom.
 - Optional MediaPipe hand tracking in Orbit view: pinch near an item to move it, turn your wrist while pinching to rotate it, release to drop, spread two hands to zoom the camera, or move an open palm to orbit. Layouts change only through the on-screen buttons. A 400 ms cooldown follows every drop. Enable the camera explicitly in the room panel; turning tracking off stops the stream. Video is processed locally; the tracking model and runtime are downloaded from Google and jsDelivr.
 - An index-finger pointer shows where a pinch will aim; its ring turns amber near selectable furniture.

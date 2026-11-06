@@ -1,13 +1,14 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Camera } from "three";
 import { useHandTracking } from "@/hooks/use-hand-tracking";
 import roomData from "@/data/chatham-room.json";
 import type { RoomConfig, ViewMode } from "@/types/room";
 import { RoomScene } from "./room-scene";
 import { movableKinds, useRoomStore } from "@/store/room-store";
+import moveInDay from "@/data/move-in-day.json";
 
 const room = roomData as unknown as RoomConfig;
 
@@ -43,6 +44,11 @@ export function RoomExperience() {
   const [mode, setMode] = useState<ViewMode>("orbit");
   const [pointerLocked, setPointerLocked] = useState(false);
   const [handsEnabled, setHandsEnabled] = useState(false);
+  const [storyIndex, setStoryIndex] = useState<number | null>(null);
+  const [storyStepStarted, setStoryStepStarted] = useState(0);
+  const [showAvatar, setShowAvatar] = useState(false);
+  const storyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (storyTimer.current) clearTimeout(storyTimer.current); }, []);
   const cameraRef = useRef<Camera | null>(null);
   const hands = useHandTracking(handsEnabled, entered && mode === "orbit", cameraRef);
   const layout = useRoomStore((s) => s.layout);
@@ -68,6 +74,35 @@ export function RoomExperience() {
     setMode(nextMode);
   };
 
+  const finishStory = () => {
+    if (storyTimer.current) clearTimeout(storyTimer.current);
+    const state = useRoomStore.getState();
+    state.openDoor(); state.setLayout("mobility"); state.showClearance(false);
+    if (state.bathDoorOpen) state.toggleBathDoor();
+    state.setCameraZoom(1);
+    setStoryIndex(null); setMode("orbit"); setEntered(true);
+  };
+  const startStory = () => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    setHandsEnabled(false); setEntered(true); setMode("walk");
+    const state = useRoomStore.getState();
+    state.setLayout("existing"); state.showClearance(false); state.setCameraZoom(1);
+    if (state.doorOpen) state.toggleDoor();
+    const runStep = (index: number) => {
+      const step = moveInDay.steps[index];
+      if (!step) { finishStory(); return; }
+      const current = useRoomStore.getState();
+      for (const action of step.actions) {
+        if (action.type === "openDoor") current.openDoor();
+        else if (action.type === "setLayout" && "layout" in action && action.layout === "mobility") current.setLayout(action.layout);
+        else if (action.type === "showClearance" && "visible" in action) current.showClearance(action.visible === true);
+      }
+      setStoryStepStarted(performance.now()); setStoryIndex(index);
+      storyTimer.current = setTimeout(() => runStep(index + 1), step.durationMs);
+    };
+    runStep(0);
+  };
+
   return (
     <main className={`experience-shell${entered ? " is-entered" : ""}`}>
       <div className="scene-canvas-wrap" aria-hidden="true">
@@ -81,7 +116,7 @@ export function RoomExperience() {
             gl={{ antialias: true, powerPreference: "high-performance" }}
             fallback={<div className="webgl-fallback">This browser could not start the 3D room. Enable WebGL and reload.</div>}
           >
-            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} />
+            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} storyStep={storyIndex === null ? null : moveInDay.steps[storyIndex].id} storyStepStarted={storyStepStarted} showAvatar={showAvatar} />
           </Canvas>
         </Suspense>
       </div>
@@ -110,10 +145,11 @@ export function RoomExperience() {
             <span>Enter the Room</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h13M13 7l5 5-5 5" /></svg>
           </button>
+          <button type="button" className="story-start" onClick={startStory}>Play Move-In Day</button>
         </section>
       ) : (
         <>
-          <section className="layout-panel" aria-label="Room layout and accessibility">
+          {storyIndex === null && <section className="layout-panel" aria-label="Room layout and accessibility">
             <strong>Room layout</strong>
             <div className="layout-actions">
               <button aria-pressed={layout === "existing"} onClick={() => setLayout("existing")}>A · As-found</button>
@@ -122,6 +158,8 @@ export function RoomExperience() {
             <label><input type="checkbox" checked={mobility} onChange={(e) => setMobility(e.target.checked)} /> Show mobility targets</label>
             <button className="door-button" onClick={toggleDoor}>{doorOpen ? "Close entry door" : "Open entry door"}</button>
             <button className="door-button" onClick={toggleBathDoor}>{bathDoorOpen ? "Close bathroom door" : "Open bathroom door"}</button>
+            <button className="door-button" onClick={startStory}>Play Move-In Day</button>
+            <label><input type="checkbox" checked={showAvatar} onChange={(e) => setShowAvatar(e.target.checked)} /> Show illustrative resident</label>
             <div className="layout-actions" aria-label="Camera zoom">
               <button onClick={() => setCameraZoom(cameraZoom / 1.15)}>Zoom out</button>
               <button onClick={() => setCameraZoom(cameraZoom * 1.15)}>Zoom in</button>
@@ -144,25 +182,30 @@ export function RoomExperience() {
               <input type="range" min="0" max="360" step="1" value={Math.round(((selectedObject.rotation[1] * 180 / Math.PI) % 360 + 360) % 360)} onChange={(e) => rotate(selectedObject.id, Number(e.target.value) * Math.PI / 180)} />
             </label>}
             <p>Drag furniture in Orbit view. Targets cover the main room only; doors, entry and fixture clearances are not checked. Positions are illustrative. Layout B stows the table and center chair.</p>
-          </section>
-          <nav className="navigation-modes" aria-label="Room navigation mode">
+          </section>}
+          {storyIndex !== null && <section className="story-panel" aria-label="Move-In Day narrative" aria-live="polite">
+            <strong>{moveInDay.title}</strong><p>{moveInDay.steps[storyIndex].text}</p>
+            <label><input type="checkbox" checked={showAvatar} onChange={(e) => setShowAvatar(e.target.checked)} /> Show illustrative resident</label>
+            <button onClick={finishStory}>Finish tour</button>
+          </section>}
+          {storyIndex === null && <nav className="navigation-modes" aria-label="Room navigation mode">
             {(["orbit", "walk"] as ViewMode[]).map((item) => (
               <button type="button" key={item} className={mode === item ? "is-active" : undefined} aria-pressed={mode === item} onClick={() => setNavigationMode(item)}>
                 <ModeIcon mode={item} />
                 {item === "orbit" ? "Orbit" : "Walk"}
               </button>
             ))}
-          </nav>
-          <aside className="control-note" aria-live="polite">
+          </nav>}
+          {storyIndex === null && <aside className="control-note" aria-live="polite">
             <strong>{mode === "orbit" ? "Survey view" : "First-person view"}</strong>
             {mode === "orbit" ? <p>Drag to rotate · scroll to zoom · right-drag to pan</p> : pointerLocked ? <p>WASD or arrows to move · mouse to look · E near bathroom door · Esc to release</p> : <p>WASD or arrows move · click the room to look · E opens the bathroom door nearby</p>}
-          </aside>
-          <button type="button" className="exit-experience" onClick={() => {
+          </aside>}
+          {storyIndex === null && <button type="button" className="exit-experience" onClick={() => {
             if (document.pointerLockElement) document.exitPointerLock();
             setHandsEnabled(false);
             setMode("orbit");
             setEntered(false);
-          }}>Exit view</button>
+          }}>Exit view</button>}
         </>
       )}
 

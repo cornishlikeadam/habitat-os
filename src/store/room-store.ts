@@ -32,6 +32,8 @@ interface RoomState {
   rotateFurniture: (id: string, radians: number) => void;
   setMobility: (value: boolean) => void;
   toggleDoor: () => void;
+  openDoor: () => void;
+  showClearance: (visible: boolean) => void;
 }
 
 export const useRoomStore = create<RoomState>((set) => ({
@@ -61,5 +63,7 @@ export const useRoomStore = create<RoomState>((set) => ({
       ? { ...item, rotation: [item.rotation[0], radians, item.rotation[2]] } : item),
   })),
   setMobility: (mobility) => set({ mobility }),
+  showClearance: (mobility) => set({ mobility }),
+  openDoor: () => set({ doorOpen: true }),
   toggleDoor: () => set((state) => ({ doorOpen: !state.doorOpen })),
 }));

@@ -1,0 +1,12 @@
+{
+  "title": "Move-In Day",
+  "workstationApproach": { "center": [-0.72, -1.28], "size": [0.762, 1.22] },
+  "steps": [
+    { "id": "arrival", "durationMs": 3500, "text": "Move-in day starts at the entry. Let’s explore the room together.", "actions": [] },
+    { "id": "door", "durationMs": 3500, "text": "The entry door opens. The doorway and its clear width need on-site verification.", "actions": [{ "type": "openDoor" }] },
+    { "id": "enter", "durationMs": 5000, "text": "Travel through the entry toward the main room.", "actions": [{ "type": "enterRoom" }] },
+    { "id": "layout", "durationMs": 6000, "text": "Layout B moves the center table and chair out of the way and pulls the desks forward.", "actions": [{ "type": "setLayout", "layout": "mobility" }, { "type": "surveyRoom" }] },
+    { "id": "clearance", "durationMs": 9000, "text": "Illustrative targets show a 60-inch turning area and a 30-by-48-inch clear floor area at the workstation reach zone. Actual reach and access need on-site review.", "actions": [{ "type": "showClearance", "visible": true }] },
+    { "id": "finish", "durationMs": 3500, "text": "Your tour is complete. Explore Layout B and adjust the room yourself.", "actions": [{ "type": "showClearance", "visible": false }] }
+  ]
+}
