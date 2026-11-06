@@ -35,6 +35,7 @@ The current page includes:
 - The documented room shell, openings, kitchenette, bath fixtures, and major as-found furniture.
 - Ambient and north-window daylight lighting.
 - Locally served PBR texture maps, an HDR environment, soft directional shadows, and dynamic contact shadows. The geometry remains a procedural prototype.
+- Half-resolution screen-space ambient occlusion, subtle bloom, filmic tone mapping, color grading, vignette, and FXAA provide the final rendering pass.
 - Layout A and a mobility-focused Layout B; select and drag furniture, including the wardrobe and lounge seating, in Orbit view or use directional controls and the 360-degree rotation slider.
 - Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
 - An operable entry door.

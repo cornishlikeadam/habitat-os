@@ -1,6 +1,8 @@
 "use client";
 
 import { ContactShadows, Environment, Html, Line, OrbitControls, PointerLockControls, SoftShadows, useTexture } from "@react-three/drei";
+import { Bloom, BrightnessContrast, EffectComposer, FXAA, HueSaturation, SSAO, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "three";
@@ -65,8 +67,8 @@ function RoomMaterial({
   return (
     <meshStandardMaterial
       color={room.palette[materialKey]}
-      roughness={isGlass ? 0.18 : roughness}
-      metalness={materialKey === "metal" ? 0.35 : 0}
+      roughness={isGlass ? 0.18 : materialKey === "ceramic" ? 0.32 : materialKey === "tile" ? 0.55 : roughness}
+      metalness={materialKey === "metal" ? 0.65 : 0}
       transparent={isGlass}
       opacity={isGlass ? 0.42 : 1}
     />
@@ -173,7 +175,7 @@ function BedObject({ object }: { object: SceneObject }) {
       <BoxMesh position={[0, -height * 0.33, 0]} size={[width, height * 0.24, depth]} material={accent} />
       <BoxMesh position={[0, -height * 0.04, 0]} size={[width * 0.96, height * 0.34, depth * 0.96]} material={object.material} />
       <BoxMesh position={[0, height * 0.18, -depth * 0.34]} size={[width * 0.72, height * 0.16, depth * 0.2]} material="ceiling" />
-      <BoxMesh position={[0, height * 0.17, depth * 0.49]} size={[width, height * 0.85, 0.055]} material={accent} />
+      <BoxMesh position={[0, height * 0.17, -depth * 0.49]} size={[width, height * 0.85, 0.055]} material={accent} />
     </group>
   );
 }
@@ -598,6 +600,15 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
       />
       <FirstPersonController active={entered && mode === "walk"} onLockChange={onLockChange} />
       <ContactShadows position={[0, 0.012, 0]} width={4.48} height={5.61} far={2.5} resolution={256} opacity={0.46} blur={2.5} color="#3a3029" />
+      <EffectComposer enableNormalPass resolutionScale={0.5} multisampling={0}>
+        <SSAO samples={16} rings={3} radius={0.025} intensity={0.7} luminanceInfluence={0.7} worldDistanceThreshold={0.4} worldDistanceFalloff={0.2} worldProximityThreshold={0.08} worldProximityFalloff={0.06} />
+        <Bloom intensity={0.18} luminanceThreshold={0.9} luminanceSmoothing={0.2} mipmapBlur levels={4} />
+        <HueSaturation saturation={-0.035} />
+        <BrightnessContrast contrast={0.025} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <Vignette offset={0.32} darkness={0.18} />
+        <FXAA />
+      </EffectComposer>
     </>
   );
 }
