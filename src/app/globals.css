@@ -440,3 +440,7 @@ button:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+.story-shots { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.story-shots button { font-size: 0.75rem; padding: 7px 9px; border: 1px solid #b6b9ac; background: transparent; color: #263d38; }
+.story-shots button[aria-pressed="true"] { background: #204e48; color: #fff; border-color: #204e48; }
