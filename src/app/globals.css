@@ -444,3 +444,45 @@ button:focus-visible {
 .story-shots { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
 .story-shots button { font-size: 0.75rem; padding: 7px 9px; border: 1px solid #b6b9ac; background: transparent; color: #263d38; }
 .story-shots button[aria-pressed="true"] { background: #204e48; color: #fff; border-color: #204e48; }
+
+/* Move-In Day inherits the room's warm paper and restrained teal controls. */
+.story-panel { left: auto; right: clamp(1.1rem,3.2vw,3.6rem); width: min(26rem,calc(100vw - 2.2rem)); max-height: calc(100dvh - 10rem); overflow-y: auto; background: #f2efe7; border-radius: 12px; padding: 1.25rem; scrollbar-color: #a7afa2 #f2efe7; }
+.story-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.story-heading h2 { margin: 0; font-family: var(--font-display),sans-serif; font-size: 1.8rem; line-height: 1.1; font-weight: 600; }
+.story-heading h2:focus { outline: none; }
+.story-heading > span { flex: none; font-size: .72rem; color: #52665e; font-variant-numeric: tabular-nums; }
+.story-panel .story-caption { font-size: .86rem; line-height: 1.5; margin: .65rem 0 1rem; }
+.story-choices { display: grid; gap: 1px; margin: 0 0 .75rem; border-top: 1px solid #c4cabf; }
+.story-choices button { display: flex; align-items: center; text-align: left; gap: .8rem; width: 100%; min-height: 59px; border-bottom: 1px solid #c4cabf; border-radius: 0; background: transparent; color: #263d38; padding: .65rem .45rem; }
+.story-choices button:hover { background: #e4e9dd; }
+.story-choices button[aria-pressed="true"] { background: #d8e2d3; }
+.choice-letter { font-size: .75rem; font-weight: 700; min-width: 1.6rem; text-align: center; }
+.story-choices b { display: block; font-size: .88rem; font-weight: 600; }
+.story-choices small { display: block; font-size: .75rem; line-height: 1.4; color: #52665e; margin-top: .15rem; }
+.story-result { font-size: .76rem; line-height: 1.45; color: #40594e; min-height: 2.2em; margin: .75rem 0; }
+.story-time { padding: .8rem 0; border-top: 1px solid #c4cabf; }
+.story-time label { display: flex; justify-content: space-between; gap: 1rem; font-size: .75rem; margin: 0; }
+.story-time label span { color: #52665e; }
+.story-time input { width: 100%; accent-color: #28564c; margin: .65rem 0 .25rem; }
+.time-presets { display: flex; justify-content: space-between; }
+.story-panel .time-presets button { padding: .4rem .35rem; background: transparent; color: #40594e; font-size: .72rem; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .25rem; }
+.story-panel .time-presets button[aria-pressed="true"] { text-decoration-color: currentColor; font-weight: 700; }
+.story-footer { display: flex; gap: .5rem; align-items: center; padding-top: .5rem; }
+.story-panel .story-continue { flex: 1; display: flex; justify-content: space-between; text-align: left; min-height: 44px; align-items: center; }
+.story-panel button:disabled { background: #d8dcd1; color: #607066; cursor: default; }
+.story-panel .story-exit { background: transparent; color: #40594e; min-height: 44px; font-size: .76rem; }
+.story-options { border-top: 1px solid #c4cabf; margin-top: .9rem; padding-top: .65rem; }
+.story-options summary { cursor: pointer; font-size: .76rem; color: #40594e; }
+.story-options label { margin-top: .8rem; }
+.story-person-label { white-space: nowrap; padding: .35rem .6rem; background: #f2efe7; color: #263d38; font-size: .72rem; border-radius: 4px; }
+.story-panel button:focus-visible, .story-panel summary:focus-visible, .story-panel input:focus-visible { outline: 2px solid #28564c; outline-offset: 3px; }
+.story-panel ::selection { background: #c7d9c1; color: #1e352e; }
+@media (max-width: 650px) {
+  .story-panel { bottom: .65rem; right: .65rem; left: .65rem; width: auto; max-height: 54dvh; padding: .9rem 1rem; }
+  .story-heading h2 { font-size: 1.5rem; }
+  .story-choices button { min-height: 54px; }
+}
+.story-panel { display: flex; flex-direction: column; overflow: hidden; }
+.story-heading, .story-footer { flex-shrink: 0; }
+.story-body { min-height: 0; overflow-y: auto; margin-top: .35rem; scrollbar-color: #a7afa2 #f2efe7; }
+.story-footer { border-top: 1px solid #c4cabf; margin-top: .65rem; padding-top: .75rem; }

@@ -5,9 +5,12 @@ import { Bloom, BrightnessContrast, EffectComposer, FXAA, HueSaturation, SSAO, T
 import { ToneMappingMode } from "postprocessing";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "three";
+import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Color, MeshBasicMaterial, Vector2, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
+import { StoryDressing } from "./story-dressing";
+import { SceneLighting } from "./scene-lighting";
+import { useStoryStore } from "@/store/story-store";
 import { ResidentAvatar } from "./resident-avatar";
 import moveInDay from "@/data/move-in-day.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
@@ -64,6 +67,23 @@ interface RoomSceneProps {
   shotStarted: number;
 }
 
+function WindowMaterial() {
+  const active = useStoryStore((s) => s.active);
+  const material = useRef<MeshBasicMaterial>(null);
+  const phase = useRef(0);
+  const color = useMemo(() => new Color(), []);
+  const other = useMemo(() => new Color(), []);
+  useFrame((_, delta) => {
+    const state = useStoryStore.getState();
+    const target = state.active ? state.time : 0;
+    phase.current = !state.active || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? target : MathUtils.damp(phase.current,target,2,Math.min(delta,.1));
+    const n=Math.min(1,Math.floor(phase.current)); const t=phase.current-n;
+    color.set(moveInDay.lighting[n].window).lerp(other.set(moveInDay.lighting[n+1].window),t);
+    if (material.current) material.current.color.copy(color);
+  });
+  return active ? <meshBasicMaterial ref={material} color="#c6deeb" /> : <meshStandardMaterial color={room.palette.glass} roughness={.18} metalness={0} transparent opacity={.42} />;
+}
+
 function RoomMaterial({
   materialKey,
   roughness = 0.72,
@@ -72,7 +92,8 @@ function RoomMaterial({
   roughness?: number;
 }) {
   if (materialKey in textureSets) return <TexturedMaterial materialKey={materialKey as keyof typeof textureSets} />;
-  const isGlass = materialKey === "glass";
+  if (materialKey === "glass") return <WindowMaterial />;
+  const isGlass = false;
   return (
     <meshStandardMaterial
       color={room.palette[materialKey]}
@@ -602,22 +623,7 @@ export function RoomScene({ entered, mode, onLockChange, storyStep, showAvatar, 
       <fog attach="fog" args={["#d9dfdb", 13, 24]} />
       <SoftShadows size={18} samples={12} focus={0.45} />
       <Environment files="/assets/materials/kloppenheim_06_puresky_hdri.hdr" environmentIntensity={0.45} />
-      <hemisphereLight args={["#e6eeff", "#84745e", 0.5]} />
-      <ambientLight color={room.lighting.ambient.color} intensity={0.32} />
-      <directionalLight
-        castShadow
-        color={room.lighting.daylight.color}
-        intensity={3.1}
-        position={room.lighting.daylight.position}
-        shadow-mapSize-width={room.lighting.daylight.shadowMapSize}
-        shadow-mapSize-height={room.lighting.daylight.shadowMapSize}
-        shadow-camera-near={0.5}
-        shadow-camera-far={24}
-        shadow-camera-left={-8}
-        shadow-camera-right={8}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
-      />
+      <SceneLighting story={Boolean(storyStep)} />
       <group>
         {room.surfaces.map((part) => <ArchitecturalBox key={part.id} part={part} mode={renderMode} />)}
         {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={renderMode} cutaway />)}
@@ -625,8 +631,9 @@ export function RoomScene({ entered, mode, onLockChange, storyStep, showAvatar, 
         {room.fixedElements.filter((object) => object.id !== "wardrobe").map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
         {furniture.map((object) => <MovableFurniture key={object.id} object={object} enabled={entered && mode === "orbit"} />)}
         <MobilityOverlay />
+        {storyStep && <Suspense fallback={null}><StoryDressing /></Suspense>}
         {storyStep === "clearance" && <StoryReachZone />}
-        {storyStep && showAvatar && <Suspense fallback={null}><ResidentAvatar walking={["layout", "window", "clearance"].includes(storyStep)} /></Suspense>}
+        {storyStep && showAvatar && <Suspense fallback={null}><ResidentAvatar walking={["layout", "window", "clearance"].includes(storyStep)} position={(moveInDay.residentPositions[storyStep as keyof typeof moveInDay.residentPositions] ?? [0,0,1.5]) as [number,number,number]} /></Suspense>}
       </group>
       <CameraPlacement entered={entered} mode={mode} storyStep={storyStep} />
       <StoryCamera step={storyStep} shot={storyShot} started={shotStarted} />

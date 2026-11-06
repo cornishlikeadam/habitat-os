@@ -8,7 +8,9 @@ import roomData from "@/data/chatham-room.json";
 import type { RoomConfig, ViewMode } from "@/types/room";
 import { RoomScene } from "./room-scene";
 import { movableKinds, useRoomStore } from "@/store/room-store";
-import moveInDay from "@/data/move-in-day.json";
+import { storySteps } from "@/lib/story-script";
+import { useStoryStore } from "@/store/story-store";
+import { StoryPanel } from "./story-panel";
 
 const room = roomData as unknown as RoomConfig;
 
@@ -49,8 +51,15 @@ export function RoomExperience() {
   const [showAvatar, setShowAvatar] = useState(false);
   const [shotOverride, setShotOverride] = useState<string | null>(null);
   const [shotStarted, setShotStarted] = useState(0);
+  const storySelections = useStoryStore((s) => s.selections);
+  const friendPresent = useStoryStore((s) => s.friend);
+  useEffect(() => {
+    if (!friendPresent) return;
+    const timer = setTimeout(() => useStoryStore.getState().dismissFriend(), 12000);
+    return () => clearTimeout(timer);
+  }, [friendPresent, storySelections.friend]);
   const storyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (storyTimer.current) clearTimeout(storyTimer.current); }, []);
+  useEffect(() => () => { if (storyTimer.current) clearTimeout(storyTimer.current); useStoryStore.getState().end(); }, []);
   const cameraRef = useRef<Camera | null>(null);
   const hands = useHandTracking(handsEnabled, entered && mode === "orbit", cameraRef);
   const layout = useRoomStore((s) => s.layout);
@@ -82,8 +91,25 @@ export function RoomExperience() {
     state.openDoor(); state.setLayout("mobility"); state.showClearance(false);
     if (state.bathDoorOpen) state.toggleBathDoor();
     state.setCameraZoom(1);
+    useStoryStore.getState().end();
     setShowAvatar(false); setShotOverride(null);
     setStoryIndex(null); setMode("orbit"); setEntered(true);
+  };
+  const runStep = (index: number) => {
+    if (storyTimer.current) clearTimeout(storyTimer.current);
+    if (!useStoryStore.getState().active) return;
+    const step = storySteps[index];
+    if (!step) { finishStory(); return; }
+    useStoryStore.getState().enterStep(step.id);
+    const current = useRoomStore.getState();
+    for (const action of step.actions) {
+      if (action.type === "openDoor") current.openDoor();
+      else if (action.type === "setLayout" && action.layout === "mobility") current.setLayout(action.layout);
+      else if (action.type === "showClearance") current.showClearance(action.visible === true);
+    }
+    // eslint-disable-next-line react-hooks/purity -- This runner is called only by user events and its timer.
+    setShotOverride(null); setStoryStepStarted(performance.now()); setStoryIndex(index);
+    if (step.durationMs > 0 && !step.choice) storyTimer.current = setTimeout(() => runStep(index + 1), step.durationMs);
   };
   const startStory = () => {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -91,18 +117,7 @@ export function RoomExperience() {
     const state = useRoomStore.getState();
     state.setLayout("existing"); state.showClearance(false); state.setCameraZoom(1);
     if (state.doorOpen) state.toggleDoor();
-    const runStep = (index: number) => {
-      const step = moveInDay.steps[index];
-      if (!step) { finishStory(); return; }
-      const current = useRoomStore.getState();
-      for (const action of step.actions) {
-        if (action.type === "openDoor") current.openDoor();
-        else if (action.type === "setLayout" && "layout" in action && action.layout === "mobility") current.setLayout(action.layout);
-        else if (action.type === "showClearance" && "visible" in action) current.showClearance(action.visible === true);
-      }
-      setShotOverride(null); setStoryStepStarted(performance.now()); setStoryIndex(index);
-      storyTimer.current = setTimeout(() => runStep(index + 1), step.durationMs);
-    };
+    useStoryStore.getState().begin();
     runStep(0);
   };
 
@@ -119,7 +134,7 @@ export function RoomExperience() {
             gl={{ antialias: true, powerPreference: "high-performance" }}
             fallback={<div className="webgl-fallback">This browser could not start the 3D room. Enable WebGL and reload.</div>}
           >
-            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} storyStep={storyIndex === null ? null : moveInDay.steps[storyIndex].id} showAvatar={storyIndex !== null && showAvatar} storyShot={shotOverride ?? (storyIndex === null ? null : moveInDay.steps[storyIndex].shot)} shotStarted={shotOverride ? shotStarted : storyStepStarted} />
+            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} storyStep={storyIndex === null ? null : storySteps[storyIndex].id} showAvatar={storyIndex !== null && showAvatar} storyShot={shotOverride ?? (storyIndex === null ? null : storySteps[storyIndex].shot)} shotStarted={shotOverride ? shotStarted : storyStepStarted} />
           </Canvas>
         </Suspense>
       </div>
@@ -185,14 +200,12 @@ export function RoomExperience() {
             </label>}
             <p>Drag furniture in Orbit view. Targets cover the main room only; doors, entry and fixture clearances are not checked. Positions are illustrative. Layout B stows the table and center chair.</p>
           </section>}
-          {storyIndex !== null && <section className="story-panel" aria-label="Move-In Day narrative" aria-live="polite">
-            <strong>{moveInDay.title}</strong><p>{moveInDay.steps[storyIndex].text}</p>
-            <label><input type="checkbox" checked={showAvatar} onChange={(e) => setShowAvatar(e.target.checked)} /> Show illustrative resident</label>
-            <div className="story-shots" role="group" aria-label="Cinematic shots">
-              {Object.entries(moveInDay.shots).map(([id, shot]) => <button key={id} aria-pressed={(shotOverride ?? moveInDay.steps[storyIndex].shot) === id} onClick={() => { setShotOverride(id); setShotStarted(performance.now()); }}>{shot.label}</button>)}
-            </div>
-            <button onClick={finishStory}>Finish tour</button>
-          </section>}
+          {storyIndex !== null && <StoryPanel
+            index={storyIndex} showAvatar={showAvatar} onAvatarChange={setShowAvatar}
+            shot={shotOverride ?? storySteps[storyIndex].shot}
+            onShot={(id) => { setShotOverride(id); setShotStarted(performance.now()); }}
+            onContinue={() => runStep(storyIndex + 1)} onFinish={finishStory}
+          />}
           {storyIndex === null && <nav className="navigation-modes" aria-label="Room navigation mode">
             {(["orbit", "walk"] as ViewMode[]).map((item) => (
               <button type="button" key={item} className={mode === item ? "is-active" : undefined} aria-pressed={mode === item} onClick={() => setNavigationMode(item)}>
