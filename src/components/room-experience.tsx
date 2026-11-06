@@ -51,6 +51,8 @@ export function RoomExperience() {
   const setMobility = useRoomStore((s) => s.setMobility);
   const doorOpen = useRoomStore((s) => s.doorOpen);
   const toggleDoor = useRoomStore((s) => s.toggleDoor);
+  const bathDoorOpen = useRoomStore((s) => s.bathDoorOpen);
+  const toggleBathDoor = useRoomStore((s) => s.toggleBathDoor);
   const furniture = useRoomStore((s) => s.furniture);
   const selected = useRoomStore((s) => s.selected);
   const select = useRoomStore((s) => s.select);
@@ -94,6 +96,7 @@ export function RoomExperience() {
           <span>{room.source.label}<small>{room.source.date}</small></span>
         </div>
       </header>
+      {handsEnabled && entered && mode === "orbit" && <div ref={hands.pointerRef} className="hand-pointer" aria-hidden="true" />}
 
       {!entered ? (
         <section className="onboarding" aria-labelledby="onboarding-title">
@@ -118,6 +121,7 @@ export function RoomExperience() {
             </div>
             <label><input type="checkbox" checked={mobility} onChange={(e) => setMobility(e.target.checked)} /> Show mobility targets</label>
             <button className="door-button" onClick={toggleDoor}>{doorOpen ? "Close entry door" : "Open entry door"}</button>
+            <button className="door-button" onClick={toggleBathDoor}>{bathDoorOpen ? "Close bathroom door" : "Open bathroom door"}</button>
             <div className="layout-actions" aria-label="Camera zoom">
               <button onClick={() => setCameraZoom(cameraZoom / 1.15)}>Zoom out</button>
               <button onClick={() => setCameraZoom(cameraZoom * 1.15)}>Zoom in</button>
@@ -126,7 +130,7 @@ export function RoomExperience() {
             {handsEnabled && <div className="hand-preview">
               <div className="hand-video"><video ref={hands.videoRef} muted playsInline /><canvas ref={hands.canvasRef} width={320} height={240} /></div>
               <p role="status">{mode === "orbit" ? hands.status : "Switch to Orbit to use hand tracking."}</p>
-              <p>Pinch near furniture to grab · Open hand to drop · Two hands to zoom · Layout buttons only</p>
+              <p>Point with your index finger to aim · Pinch to grab · Open hand to drop · Two hands to zoom · Layout buttons only</p>
             </div>}
             <label htmlFor="furniture-select">Select furniture</label>
             <select id="furniture-select" value={selected ?? ""} onChange={(e) => select(e.target.value || null)}>
@@ -151,7 +155,7 @@ export function RoomExperience() {
           </nav>
           <aside className="control-note" aria-live="polite">
             <strong>{mode === "orbit" ? "Survey view" : "First-person view"}</strong>
-            {mode === "orbit" ? <p>Drag to rotate · scroll to zoom · right-drag to pan</p> : pointerLocked ? <p>WASD or arrow keys to move · mouse to look · Esc to release</p> : <p>Click inside the room to look · use WASD or arrow keys to move</p>}
+            {mode === "orbit" ? <p>Drag to rotate · scroll to zoom · right-drag to pan</p> : pointerLocked ? <p>WASD or arrows to move · mouse to look · E near bathroom door · Esc to release</p> : <p>Click inside the room to look · WASD or arrows to move · E opens the bathroom door nearby</p>}
           </aside>
           <button type="button" className="exit-experience" onClick={() => {
             if (document.pointerLockElement) document.exitPointerLock();

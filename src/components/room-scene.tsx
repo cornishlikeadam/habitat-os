@@ -118,9 +118,11 @@ function DoorObject({ object }: { object: SceneObject }) {
   const [width, height, depth] = object.size;
   const open = useRoomStore((s) => s.doorOpen);
   const toggle = useRoomStore((s) => s.toggleDoor);
+  const bathOpen = useRoomStore((s) => s.bathDoorOpen);
+  const toggleBath = useRoomStore((s) => s.toggleBathDoor);
   return (
     <group position={object.position} rotation={object.rotation}>
-      <group position={[-width / 2, 0, 0]} rotation={[0, object.id === "D1" && open ? -Math.PI / 2 : 0, 0]} onClick={(e) => { if (object.id === "D1") { e.stopPropagation(); toggle(); } }}>
+      <group position={[-width / 2, 0, 0]} rotation={[0, (object.id === "D1" ? open : bathOpen) ? -Math.PI / 2 : 0, 0]} onClick={(e) => { e.stopPropagation(); if (object.id === "D1") toggle(); else toggleBath(); }}>
       <group position={[width / 2, 0, 0]}>
       <BoxMesh size={object.size} material={object.material} />
       <mesh position={[width * 0.36, 0, depth * 0.72]} castShadow>
@@ -452,6 +454,7 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code === "KeyE" && !event.repeat && locked.current && Math.hypot(camera.position.x - 0.65, camera.position.z - 3.405) < 1.6) { useRoomStore.getState().toggleBathDoor(); return; }
       if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
         event.preventDefault();
         pressed.current.add(event.code);
@@ -464,7 +467,7 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [active, onLockChange]);
+  }, [active, onLockChange, camera]);
 
   useFrame((_, delta) => {
     if (!active || !locked.current) return;
@@ -478,9 +481,14 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
     forward.normalize();
     right.crossVectors(forward, up).normalize();
     movement.set(0, 0, 0).addScaledVector(forward, forwardInput).addScaledVector(right, sideInput).normalize().multiplyScalar(room.camera.walkSpeed * Math.min(delta, 0.05));
-    camera.position.add(movement);
-    camera.position.x = MathUtils.clamp(camera.position.x, room.camera.walkBounds.minX, room.camera.walkBounds.maxX);
-    camera.position.z = MathUtils.clamp(camera.position.z, room.camera.walkBounds.minZ, room.camera.walkBounds.maxZ);
+    const next = camera.position.clone().add(movement);
+    const inMain = next.x >= -2.05 && next.x <= 2.05 && next.z >= -2.58 && next.z <= 2.8;
+    const inEntry = next.x >= -1.1 && next.x <= 0.55 && next.z >= 2.65 && next.z <= 5.8;
+    const inBath = next.x >= 0.75 && next.x <= 2.17 && next.z >= 2.98 && next.z <= 5.05;
+    const inThreshold = next.x >= 0.55 && next.x <= 0.75 && next.z >= 3.0 && next.z <= 3.81 && useRoomStore.getState().bathDoorOpen;
+    const crossingBath = (camera.position.x < 0.65 && next.x >= 0.65) || (camera.position.x > 0.65 && next.x <= 0.65);
+    const inBathOpening = next.z >= 3.0 && next.z <= 3.81;
+    if ((inMain || inEntry || inBath || inThreshold) && (!crossingBath || (inBathOpening && useRoomStore.getState().bathDoorOpen) || next.z < 2.8)) camera.position.copy(next);
     camera.position.y = room.camera.walkPosition[1];
   });
 

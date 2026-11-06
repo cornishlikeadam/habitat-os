@@ -14,6 +14,7 @@ const distance = (a: NormalizedLandmark, b: NormalizedLandmark) => Math.hypot(a.
 export function useHandTracking(enabled: boolean, allowed: boolean, cameraRef: RefObject<Camera | null>) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pointerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("Off");
 
   useEffect(() => {
@@ -56,9 +57,25 @@ export function useHandTracking(enabled: boolean, allowed: boolean, cameraRef: R
           const hands = result.landmarks;
           draw(hands);
           const state = useRoomStore.getState();
+          const pointer = pointerRef.current;
+          if (pointer) {
+            const hand = hands.length === 1 ? hands[0] : undefined;
+            pointer.style.display = hand ? "block" : "none";
+            if (hand) {
+              const x = 1 - hand[8].x; const y = hand[8].y;
+              pointer.style.left = `${x * 100}%`; pointer.style.top = `${y * 100}%`;
+              const camera = cameraRef.current;
+              const near = camera && state.furniture.some((item) => {
+                if (item.stowed || !movableKinds.has(item.kind)) return false;
+                const p = new Vector3(...item.position).project(camera);
+                return Math.hypot((p.x + 1) / 2 - x, (1 - p.y) / 2 - y) < 0.1;
+              });
+              pointer.classList.toggle("is-near", Boolean(near));
+            }
+          }
           const action = rules.update(hands.map((hand, index) => ({
             id: result.handedness[index]?.[0]?.categoryName ?? String(index),
-            x: (hand[4].x + hand[8].x) / 2, y: (hand[4].y + hand[8].y) / 2,
+            x: hand[8].x, y: hand[8].y,
             palmX: hand[9].x, palmY: hand[9].y,
             pinch: distance(hand[4], hand[8]) / Math.max(distance(hand[0], hand[9]), 0.03),
             open: [8,12,16,20].every((tip) => distance(hand[tip], hand[0]) > distance(hand[tip - 2], hand[0]) * 1.15),
@@ -120,5 +137,5 @@ export function useHandTracking(enabled: boolean, allowed: boolean, cameraRef: R
     return () => { stopped = true; cancelAnimationFrame(frame); stream?.getTracks().forEach((track) => track.stop()); tracker?.close(); if (preview) preview.srcObject = null; };
   }, [enabled, allowed, cameraRef]);
 
-  return { videoRef, canvasRef, status: enabled && allowed ? status : "Off" };
+  return { videoRef, canvasRef, pointerRef, status: enabled && allowed ? status : "Off" };
 }

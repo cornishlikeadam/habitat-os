@@ -19,6 +19,8 @@ interface RoomState {
   dragging: boolean;
   mobility: boolean;
   doorOpen: boolean;
+  bathDoorOpen: boolean;
+  toggleBathDoor: () => void;
   cameraZoom: number;
   cameraOrbit: { x: number; y: number };
   orbitCamera: (dx: number, dy: number) => void;
@@ -34,7 +36,8 @@ interface RoomState {
 
 export const useRoomStore = create<RoomState>((set) => ({
   layout: "existing", furniture: layoutFurniture("existing"), selected: null,
-  dragging: false, mobility: false, doorOpen: false, cameraZoom: 1, cameraOrbit: { x: 0, y: 0 },
+  dragging: false, mobility: false, doorOpen: false, bathDoorOpen: false, cameraZoom: 1, cameraOrbit: { x: 0, y: 0 },
+  toggleBathDoor: () => set((s) => ({ bathDoorOpen: !s.bathDoorOpen })),
   orbitCamera: (dx, dy) => { if (Number.isFinite(dx) && Number.isFinite(dy)) set((s) => ({ cameraOrbit: { x: s.cameraOrbit.x + Math.max(-0.1, Math.min(0.1, dx)), y: s.cameraOrbit.y + Math.max(-0.1, Math.min(0.1, dy)) } })); },
   setCameraZoom: (zoom) => { if (Number.isFinite(zoom)) set({ cameraZoom: Math.max(0.65, Math.min(2, zoom)) }); },
   setLayout: (id) => {
