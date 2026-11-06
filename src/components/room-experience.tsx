@@ -1,7 +1,9 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
+import type { Camera } from "three";
+import { useHandTracking } from "@/hooks/use-hand-tracking";
 import roomData from "@/data/chatham-room.json";
 import type { RoomConfig, ViewMode } from "@/types/room";
 import { RoomScene } from "./room-scene";
@@ -35,10 +37,14 @@ function LoadingScene() {
   );
 }
 
+/* eslint-disable react-hooks/refs -- Refs are passed to DOM elements and callbacks, never read during rendering. */
 export function RoomExperience() {
   const [entered, setEntered] = useState(false);
   const [mode, setMode] = useState<ViewMode>("orbit");
   const [pointerLocked, setPointerLocked] = useState(false);
+  const [handsEnabled, setHandsEnabled] = useState(false);
+  const cameraRef = useRef<Camera | null>(null);
+  const hands = useHandTracking(handsEnabled, entered && mode === "orbit", cameraRef);
   const layout = useRoomStore((s) => s.layout);
   const setLayout = useRoomStore((s) => s.setLayout);
   const mobility = useRoomStore((s) => s.mobility);
@@ -50,6 +56,8 @@ export function RoomExperience() {
   const select = useRoomStore((s) => s.select);
   const move = useRoomStore((s) => s.moveFurniture);
   const rotate = useRoomStore((s) => s.rotateFurniture);
+  const cameraZoom = useRoomStore((s) => s.cameraZoom);
+  const setCameraZoom = useRoomStore((s) => s.setCameraZoom);
   const selectedObject = furniture.find((item) => item.id === selected);
   const handleLockChange = useCallback((locked: boolean) => setPointerLocked(locked), []);
 
@@ -64,6 +72,7 @@ export function RoomExperience() {
         <Suspense fallback={<LoadingScene />}>
           <Canvas
             id="room-canvas"
+            onCreated={({ camera }) => { cameraRef.current = camera; }}
             shadows
             dpr={[1, 1.75]}
             camera={{ fov: 48, near: 0.08, far: 80, position: room.camera.overviewPosition }}
@@ -109,6 +118,16 @@ export function RoomExperience() {
             </div>
             <label><input type="checkbox" checked={mobility} onChange={(e) => setMobility(e.target.checked)} /> Show mobility targets</label>
             <button className="door-button" onClick={toggleDoor}>{doorOpen ? "Close entry door" : "Open entry door"}</button>
+            <div className="layout-actions" aria-label="Camera zoom">
+              <button onClick={() => setCameraZoom(cameraZoom / 1.15)}>Zoom out</button>
+              <button onClick={() => setCameraZoom(cameraZoom * 1.15)}>Zoom in</button>
+            </div>
+            <button className="door-button" aria-pressed={handsEnabled} onClick={() => setHandsEnabled(!handsEnabled)}>{handsEnabled ? "Turn hand tracking off" : "Turn hand tracking on"}</button>
+            {handsEnabled && <div className="hand-preview">
+              <div className="hand-video"><video ref={hands.videoRef} muted playsInline /><canvas ref={hands.canvasRef} width={320} height={240} /></div>
+              <p role="status">{mode === "orbit" ? hands.status : "Switch to Orbit to use hand tracking."}</p>
+              <p>Pinch near an item to move it. Spread two hands to zoom. Swipe an open palm to switch layouts.</p>
+            </div>}
             <label htmlFor="furniture-select">Select furniture</label>
             <select id="furniture-select" value={selected ?? ""} onChange={(e) => select(e.target.value || null)}>
               <option value="">Choose an item</option>
@@ -136,6 +155,7 @@ export function RoomExperience() {
           </aside>
           <button type="button" className="exit-experience" onClick={() => {
             if (document.pointerLockElement) document.exitPointerLock();
+            setHandsEnabled(false);
             setMode("orbit");
             setEntered(false);
           }}>Exit view</button>
@@ -150,3 +170,4 @@ export function RoomExperience() {
     </main>
   );
 }
+/* eslint-enable react-hooks/refs */

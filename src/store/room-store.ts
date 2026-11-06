@@ -19,6 +19,8 @@ interface RoomState {
   dragging: boolean;
   mobility: boolean;
   doorOpen: boolean;
+  cameraZoom: number;
+  setCameraZoom: (zoom: number) => void;
   setLayout: (id: string) => void;
   select: (id: string | null) => void;
   setDragging: (value: boolean) => void;
@@ -30,7 +32,8 @@ interface RoomState {
 
 export const useRoomStore = create<RoomState>((set) => ({
   layout: "existing", furniture: layoutFurniture("existing"), selected: null,
-  dragging: false, mobility: false, doorOpen: false,
+  dragging: false, mobility: false, doorOpen: false, cameraZoom: 1,
+  setCameraZoom: (zoom) => { if (Number.isFinite(zoom)) set({ cameraZoom: Math.max(0.65, Math.min(2, zoom)) }); },
   setLayout: (id) => {
     if (!room.layouts[id]) return;
     set({ layout: id, furniture: layoutFurniture(id), selected: null, dragging: false });

@@ -37,6 +37,7 @@ The current page includes:
 - Layout A and a mobility-focused Layout B; select and drag furniture, including the wardrobe and lounge seating, in Orbit view or use directional controls and the 360-degree rotation slider.
 - Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
 - An operable entry door.
+- Optional MediaPipe hand tracking in Orbit view: pinch near an item to move it, spread or bring two hands together to zoom, and swipe an open palm to switch layouts. Enable the camera explicitly in the room panel; turning tracking off stops the stream. Video is processed locally; the tracking model and runtime are downloaded from Google and jsDelivr.
 
 Spatial geometry, dimensions, materials, camera positions, lighting, and furniture transforms live in [`src/data/chatham-room.json`](src/data/chatham-room.json). Layouts can be added or swapped there without changing the scene component.
 

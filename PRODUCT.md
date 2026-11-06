@@ -29,7 +29,7 @@ The first experience is a web-based Chatham dorm case study. It begins with a mi
 - Orbit and first-person pointer-lock navigation.
 - Room dimensions, geometry, and layouts must be editable without changing rendering component code.
 - Future layouts operate on the same stable object IDs and scene.
-- No hand tracking in the current scope.
+- Optional, user-enabled webcam hand tracking complements mouse and keyboard controls.
 - Production accuracy awaits tape verification of dimensions called out in `PROJECT_BRIEF.md`.
 
 ## Brand Commitments

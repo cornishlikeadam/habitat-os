@@ -3,7 +3,7 @@
 import { Html, Line, OrbitControls, PointerLockControls, SoftShadows } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Group, MathUtils, Plane, Vector3 } from "three";
+import { Group, MathUtils, PerspectiveCamera, Plane, Vector3 } from "three";
 import roomData from "@/data/chatham-room.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
 import type {
@@ -422,6 +422,17 @@ function CameraPlacement({ entered, mode }: { entered: boolean; mode: ViewMode }
   return null;
 }
 
+function CameraZoom() {
+  const zoom = useRoomStore((s) => s.cameraZoom);
+  const { camera } = useThree();
+  useEffect(() => {
+    // Three.js cameras are intentionally mutable objects owned by the renderer.
+    // eslint-disable-next-line react-hooks/immutability
+    if (camera instanceof PerspectiveCamera) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+  }, [camera, zoom]);
+  return null;
+}
+
 /* eslint-disable react-hooks/immutability -- Three.js controls update mutable vectors and camera transforms inside the R3F frame loop. */
 function FirstPersonController({ active, onLockChange }: { active: boolean; onLockChange: (locked: boolean) => void }) {
   const { camera } = useThree();
@@ -522,6 +533,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         <MobilityOverlay />
       </group>
       <CameraPlacement entered={entered} mode={mode} />
+      <CameraZoom />
       <OrbitControls
         enabled={entered && mode === "orbit" && !dragging}
         makeDefault={mode === "orbit"}
