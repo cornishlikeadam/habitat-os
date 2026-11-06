@@ -155,7 +155,7 @@ export function RoomExperience() {
           </nav>
           <aside className="control-note" aria-live="polite">
             <strong>{mode === "orbit" ? "Survey view" : "First-person view"}</strong>
-            {mode === "orbit" ? <p>Drag to rotate · scroll to zoom · right-drag to pan</p> : pointerLocked ? <p>WASD or arrows to move · mouse to look · E near bathroom door · Esc to release</p> : <p>Click inside the room to look · WASD or arrows to move · E opens the bathroom door nearby</p>}
+            {mode === "orbit" ? <p>Drag to rotate · scroll to zoom · right-drag to pan</p> : pointerLocked ? <p>WASD or arrows to move · mouse to look · E near bathroom door · Esc to release</p> : <p>WASD or arrows move · click the room to look · E opens the bathroom door nearby</p>}
           </aside>
           <button type="button" className="exit-experience" onClick={() => {
             if (document.pointerLockElement) document.exitPointerLock();

@@ -7,6 +7,7 @@ import { Group, MathUtils, PerspectiveCamera, Plane, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
+import { canWalk } from "@/lib/walk-boundary";
 import type {
   BoxPart,
   MaterialKey,
@@ -454,23 +455,28 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code === "KeyE" && !event.repeat && locked.current && Math.hypot(camera.position.x - 0.65, camera.position.z - 3.405) < 1.6) { useRoomStore.getState().toggleBathDoor(); return; }
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (event.code === "KeyE" && !event.repeat && Math.hypot(camera.position.x - 0.65, camera.position.z - 3.405) < 1.6) { useRoomStore.getState().toggleBathDoor(); return; }
       if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
         event.preventDefault();
         pressed.current.add(event.code);
       }
     };
     const handleKeyUp = (event: KeyboardEvent) => pressed.current.delete(event.code);
+    const clearKeys = () => pressed.current.clear();
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", clearKeys);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", clearKeys);
     };
   }, [active, onLockChange, camera]);
 
   useFrame((_, delta) => {
-    if (!active || !locked.current) return;
+    if (!active) return;
     const keys = pressed.current;
     const forwardInput = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
     const sideInput = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
@@ -482,19 +488,12 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
     right.crossVectors(forward, up).normalize();
     movement.set(0, 0, 0).addScaledVector(forward, forwardInput).addScaledVector(right, sideInput).normalize().multiplyScalar(room.camera.walkSpeed * Math.min(delta, 0.05));
     const next = camera.position.clone().add(movement);
-    const inMain = next.x >= -2.05 && next.x <= 2.05 && next.z >= -2.58 && next.z <= 2.8;
-    const inEntry = next.x >= -1.1 && next.x <= 0.55 && next.z >= 2.65 && next.z <= 5.8;
-    const inBath = next.x >= 0.75 && next.x <= 2.17 && next.z >= 2.98 && next.z <= 5.05;
-    const inThreshold = next.x >= 0.55 && next.x <= 0.75 && next.z >= 3.0 && next.z <= 3.81 && useRoomStore.getState().bathDoorOpen;
-    const crossingBath = (camera.position.x < 0.65 && next.x >= 0.65) || (camera.position.x > 0.65 && next.x <= 0.65);
-    const inBathOpening = next.z >= 3.0 && next.z <= 3.81;
-    if ((inMain || inEntry || inBath || inThreshold) && (!crossingBath || (inBathOpening && useRoomStore.getState().bathDoorOpen) || next.z < 2.8)) camera.position.copy(next);
+    if (canWalk(camera.position, next, useRoomStore.getState().bathDoorOpen)) camera.position.copy(next);
     camera.position.y = room.camera.walkPosition[1];
   });
 
   return (
-    <PointerLockControls
-      enabled={active}
+    active ? <PointerLockControls
       selector="#room-canvas"
       onLock={() => {
         locked.current = true;
@@ -505,7 +504,7 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
         pressed.current.clear();
         onLockChange(false);
       }}
-    />
+    /> : null
   );
 }
 /* eslint-enable react-hooks/immutability */
