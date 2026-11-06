@@ -34,7 +34,7 @@ The current page includes:
 - Orbit navigation plus a pointer-lock Walk mode using WASD or arrow keys.
 - The documented room shell, openings, kitchenette, bath fixtures, and major as-found furniture.
 - Ambient and north-window daylight lighting.
-- Layout A and a mobility-focused Layout B; select and drag furniture in Orbit view or use directional controls.
+- Layout A and a mobility-focused Layout B; select and drag furniture, including the wardrobe and lounge seating, in Orbit view or use directional controls and the 360-degree rotation slider.
 - Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
 - An operable entry door.
 

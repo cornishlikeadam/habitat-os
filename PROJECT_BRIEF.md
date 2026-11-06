@@ -51,7 +51,7 @@ Do not move these when toggling furniture layouts:
 - D2 bath door and its source-plan swing.
 - W1 north window and W2 east window.
 - Kitchenette base, counter, sink, and upper cabinets on the west side of the entry passage.
-- Wardrobe on the south-east side of the main room.
+- Wardrobe starts on the south-east side of the main room; users may move and rotate it in the prototype. Layout switches restore its original placement.
 - Wall-mounted AC above the wardrobe.
 - Vanity, mirror, toilet, and shower in the bath.
 - Soffit over the entry passage.
@@ -78,7 +78,7 @@ Purpose: reproduce the source plan as the baseline and let users understand the 
 - A small round table and chair occupy the center zone.
 - An armchair and small cabinet sit on the west side.
 - A sofa sits on the east side.
-- The wardrobe remains fixed at the south-east edge of the main room.
+- The wardrobe starts at the south-east edge of the main room and can be repositioned by the user.
 - The entry bench remains in the entry area.
 
 This configuration is documentary. Dashed furniture in the source drawing represents furniture as found, but exact furniture dimensions and coordinates still require model- or field-level validation.

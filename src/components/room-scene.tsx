@@ -5,7 +5,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, Plane, Vector3 } from "three";
 import roomData from "@/data/chatham-room.json";
-import { useRoomStore, type Furniture } from "@/store/room-store";
+import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
 import type {
   BoxPart,
   MaterialKey,
@@ -344,7 +344,7 @@ function MovableFurniture({ object, enabled }: { object: Furniture; enabled: boo
   const move = useRoomStore((s) => s.moveFurniture);
   const dragging = useRef(false);
   const offset = useRef(new Vector3());
-  const movable = ["bed", "desk", "table", "chair"].includes(object.kind);
+  const movable = movableKinds.has(object.kind);
   useFrame((_, delta) => {
     if (!group.current) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -382,7 +382,7 @@ function MobilityOverlay() {
   const spec = room.mobilityOverlay;
   if (!active) return null;
   const radius = spec.turningDiameter / 2;
-  const obstacles = [...furniture.filter((item) => !item.stowed), ...room.fixedElements];
+  const obstacles = [...furniture.filter((item) => !item.stowed), ...room.fixedElements.filter((item) => item.id !== "wardrobe")];
   const bounds = obstacles.map((item) => {
     const c = Math.abs(Math.cos(item.rotation[1])); const s = Math.abs(Math.sin(item.rotation[1]));
     return { x: item.position[0], z: item.position[2], hx: (item.size[0] * c + item.size[2] * s) / 2, hz: (item.size[0] * s + item.size[2] * c) / 2 };
@@ -517,7 +517,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         {room.surfaces.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} />)}
         {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} cutaway />)}
         {room.openings.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
-        {room.fixedElements.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
+        {room.fixedElements.filter((object) => object.id !== "wardrobe").map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
         {furniture.map((object) => <MovableFurniture key={object.id} object={object} enabled={entered && mode === "orbit"} />)}
         <MobilityOverlay />
       </group>

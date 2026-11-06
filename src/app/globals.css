@@ -250,6 +250,7 @@ button:focus-visible {
 .layout-panel button[aria-pressed="true"] { color: white; background: var(--teal-dark); }
 .layout-actions, .nudge-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
 .layout-panel select { width: 100%; }
+.rotation-control input { display: block; width: 100%; margin: .4rem 0; }
 .layout-panel p { margin: .7rem 0 0; line-height: 1.4; }
 .door-button { width: 100%; }
 .overlay-label { padding: .35rem .5rem; color: #202826; background: #f2efe7; font: 600 12px/1.3 sans-serif; white-space: nowrap; border-radius: 4px; }

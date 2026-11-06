@@ -5,7 +5,7 @@ import { Suspense, useCallback, useState } from "react";
 import roomData from "@/data/chatham-room.json";
 import type { RoomConfig, ViewMode } from "@/types/room";
 import { RoomScene } from "./room-scene";
-import { useRoomStore } from "@/store/room-store";
+import { movableKinds, useRoomStore } from "@/store/room-store";
 
 const room = roomData as unknown as RoomConfig;
 
@@ -49,6 +49,7 @@ export function RoomExperience() {
   const selected = useRoomStore((s) => s.selected);
   const select = useRoomStore((s) => s.select);
   const move = useRoomStore((s) => s.moveFurniture);
+  const rotate = useRoomStore((s) => s.rotateFurniture);
   const selectedObject = furniture.find((item) => item.id === selected);
   const handleLockChange = useCallback((locked: boolean) => setPointerLocked(locked), []);
 
@@ -111,11 +112,14 @@ export function RoomExperience() {
             <label htmlFor="furniture-select">Select furniture</label>
             <select id="furniture-select" value={selected ?? ""} onChange={(e) => select(e.target.value || null)}>
               <option value="">Choose an item</option>
-              {furniture.filter((item) => !item.stowed && ["bed", "desk", "table", "chair"].includes(item.kind)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              {furniture.filter((item) => !item.stowed && movableKinds.has(item.kind)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
             {selectedObject && <div className="nudge-actions" aria-label="Move selected furniture">
               {([[-0.1, 0, "West"], [0.1, 0, "East"], [0, -0.1, "North"], [0, 0.1, "South"]] as const).map(([x, z, label]) => <button key={label} onClick={() => move(selectedObject.id, [selectedObject.position[0] + x, selectedObject.position[1], selectedObject.position[2] + z])}>{label}</button>)}
             </div>}
+            {selectedObject && <label className="rotation-control">Rotate {selectedObject.label}: {Math.round(((selectedObject.rotation[1] * 180 / Math.PI) % 360 + 360) % 360)}°
+              <input type="range" min="0" max="360" step="1" value={Math.round(((selectedObject.rotation[1] * 180 / Math.PI) % 360 + 360) % 360)} onChange={(e) => rotate(selectedObject.id, Number(e.target.value) * Math.PI / 180)} />
+            </label>}
             <p>Drag furniture in Orbit view. Targets cover the main room only; doors, entry and fixture clearances are not checked. Positions are illustrative. Layout B stows the table and center chair.</p>
           </section>
           <nav className="navigation-modes" aria-label="Room navigation mode">

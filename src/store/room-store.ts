@@ -4,8 +4,8 @@ import type { RoomConfig, SceneObject, Vector3Tuple } from "@/types/room";
 
 export const room = data as unknown as RoomConfig;
 export type Furniture = SceneObject & { stowed?: boolean };
-const original = room.layouts.existing.furniture!;
-const movable = new Set(["bed", "desk", "table", "chair"]);
+const original = [...room.layouts.existing.furniture!, ...room.fixedElements.filter((object) => object.id === "wardrobe")];
+export const movableKinds = new Set(["bed", "desk", "table", "chair", "armchair", "sofa", "cabinet", "wardrobe"]);
 
 function layoutFurniture(id: string): Furniture[] {
   const layout = room.layouts[id];
@@ -23,6 +23,7 @@ interface RoomState {
   select: (id: string | null) => void;
   setDragging: (value: boolean) => void;
   moveFurniture: (id: string, position: Vector3Tuple) => void;
+  rotateFurniture: (id: string, radians: number) => void;
   setMobility: (value: boolean) => void;
   toggleDoor: () => void;
 }
@@ -34,17 +35,21 @@ export const useRoomStore = create<RoomState>((set) => ({
     if (!room.layouts[id]) return;
     set({ layout: id, furniture: layoutFurniture(id), selected: null, dragging: false });
   },
-  select: (id) => set((state) => ({ selected: id && state.furniture.some((f) => f.id === id && movable.has(f.kind) && !f.stowed) ? id : null })),
+  select: (id) => set((state) => ({ selected: id && state.furniture.some((f) => f.id === id && movableKinds.has(f.kind) && !f.stowed) ? id : null })),
   setDragging: (dragging) => set({ dragging }),
   moveFurniture: (id, position) => set((state) => ({
     furniture: state.furniture.map((item) => {
-      if (item.id !== id || item.stowed || !movable.has(item.kind) || !position.every(Number.isFinite)) return item;
+      if (item.id !== id || item.stowed || !movableKinds.has(item.kind) || !position.every(Number.isFinite)) return item;
       const c = Math.abs(Math.cos(item.rotation[1]));
       const s = Math.abs(Math.sin(item.rotation[1]));
       const halfX = (item.size[0] * c + item.size[2] * s) / 2;
       const halfZ = (item.size[0] * s + item.size[2] * c) / 2;
       return { ...item, position: [Math.max(-2.24 + halfX, Math.min(2.24 - halfX, position[0])), item.position[1], Math.max(-2.805 + halfZ, Math.min(2.805 - halfZ, position[2]))] };
     }),
+  })),
+  rotateFurniture: (id, radians) => set((state) => ({
+    furniture: state.furniture.map((item) => item.id === id && !item.stowed && movableKinds.has(item.kind) && Number.isFinite(radians)
+      ? { ...item, rotation: [item.rotation[0], radians, item.rotation[2]] } : item),
   })),
   setMobility: (mobility) => set({ mobility }),
   toggleDoor: () => set((state) => ({ doorOpen: !state.doorOpen })),
