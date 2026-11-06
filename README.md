@@ -34,6 +34,7 @@ The current page includes:
 - Orbit navigation plus a pointer-lock Walk mode using WASD or arrow keys.
 - The documented room shell, openings, kitchenette, bath fixtures, and major as-found furniture.
 - Ambient and north-window daylight lighting.
+- Locally served PBR texture maps, an HDR environment, soft directional shadows, and dynamic contact shadows. The geometry remains a procedural prototype.
 - Layout A and a mobility-focused Layout B; select and drag furniture, including the wardrobe and lounge seating, in Orbit view or use directional controls and the 360-degree rotation slider.
 - Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
 - An operable entry door.
@@ -53,6 +54,10 @@ npm run build
 ## Source material
 
 Reference documents are stored in `docs/reference/` and should remain unchanged unless the user explicitly requests an update.
+
+### Rendering assets
+
+The 1K texture maps and HDR environment in `public/assets/materials/` are from Poly Haven and are distributed under CC0: [Wood Floor Worn](https://polyhaven.com/a/wood_floor_worn), [Wood Table 001](https://polyhaven.com/a/wood_table_001), [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall), [Denim Fabric](https://polyhaven.com/a/denim_fabric), and [Kloppenheim 06 Puresky](https://polyhaven.com/a/kloppenheim_06_puresky). Fabric, wall, and light-wood normal and roughness maps are tinted to match the site photographs; the floor also uses its color map.
 
 ## Multi-agent workflow
 

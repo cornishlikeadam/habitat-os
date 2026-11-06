@@ -1,9 +1,9 @@
 "use client";
 
-import { Html, Line, OrbitControls, PointerLockControls, SoftShadows } from "@react-three/drei";
+import { ContactShadows, Environment, Html, Line, OrbitControls, PointerLockControls, SoftShadows, useTexture } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Group, MathUtils, PerspectiveCamera, Plane, Vector3 } from "three";
+import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
@@ -19,6 +19,34 @@ import type {
 
 const room = roomData as unknown as RoomConfig;
 
+const textureSets = {
+  oak: { name: "wood_floor_worn", repeat: [1.5, 2], colorMap: true, normal: 0.3, roughness: 0.82 },
+  oakLight: { name: "wood_table_001", repeat: [1, 1], colorMap: false, normal: 0.22, roughness: 0.75 },
+  wall: { name: "painted_plaster_wall", repeat: [1.5, 1], colorMap: false, normal: 0.14, roughness: 0.95 },
+  linen: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.25, roughness: 0.96 },
+  linenDark: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.25, roughness: 0.96 },
+  upholstery: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.3, roughness: 0.96 },
+  upholsteryDark: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.3, roughness: 0.96 },
+} as const;
+
+function TexturedMaterial({ materialKey }: { materialKey: keyof typeof textureSets }) {
+  const config = textureSets[materialKey];
+  const base = `/assets/materials/${config.name}`;
+  const loaded = useTexture([`${base}_Diffuse.jpg`, `${base}_nor_gl.jpg`, `${base}_Rough.jpg`]);
+  const maps = useMemo(() => {
+    const copies = loaded.map((texture) => {
+      texture.wrapS = texture.wrapT = RepeatWrapping;
+      texture.repeat.set(config.repeat[0], config.repeat[1]);
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      return texture;
+    });
+    copies[0].colorSpace = SRGBColorSpace;
+    return copies;
+  }, [loaded, config]);
+  return <meshStandardMaterial color={materialKey === "oak" ? "#ae8b72" : room.palette[materialKey]} map={config.colorMap ? maps[0] : null} normalMap={maps[1]} normalScale={new Vector2(config.normal, config.normal)} roughnessMap={maps[2]} roughness={config.roughness} metalness={0} />;
+}
+
 interface RoomSceneProps {
   entered: boolean;
   mode: ViewMode;
@@ -32,6 +60,7 @@ function RoomMaterial({
   materialKey: MaterialKey;
   roughness?: number;
 }) {
+  if (materialKey in textureSets) return <TexturedMaterial materialKey={materialKey as keyof typeof textureSets} />;
   const isGlass = materialKey === "glass";
   return (
     <meshStandardMaterial
@@ -529,11 +558,12 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
       <color attach="background" args={["#d9dfdb"]} />
       <fog attach="fog" args={["#d9dfdb", 13, 24]} />
       <SoftShadows size={18} samples={12} focus={0.45} />
-      <ambientLight color={room.lighting.ambient.color} intensity={room.lighting.ambient.intensity} />
+      <Environment files="/assets/materials/kloppenheim_06_puresky_hdri.hdr" environmentIntensity={0.45} />
+      <ambientLight color={room.lighting.ambient.color} intensity={0.55} />
       <directionalLight
         castShadow
         color={room.lighting.daylight.color}
-        intensity={room.lighting.daylight.intensity}
+        intensity={4.2}
         position={room.lighting.daylight.position}
         shadow-mapSize-width={room.lighting.daylight.shadowMapSize}
         shadow-mapSize-height={room.lighting.daylight.shadowMapSize}
@@ -567,6 +597,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         dampingFactor={0.065}
       />
       <FirstPersonController active={entered && mode === "walk"} onLockChange={onLockChange} />
+      <ContactShadows position={[0, 0.012, 0]} width={4.48} height={5.61} far={2.5} resolution={256} opacity={0.46} blur={2.5} color="#3a3029" />
     </>
   );
 }
