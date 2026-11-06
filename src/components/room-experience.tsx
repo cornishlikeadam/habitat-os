@@ -47,6 +47,8 @@ export function RoomExperience() {
   const [storyIndex, setStoryIndex] = useState<number | null>(null);
   const [storyStepStarted, setStoryStepStarted] = useState(0);
   const [showAvatar, setShowAvatar] = useState(false);
+  const [shotOverride, setShotOverride] = useState<string | null>(null);
+  const [shotStarted, setShotStarted] = useState(0);
   const storyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (storyTimer.current) clearTimeout(storyTimer.current); }, []);
   const cameraRef = useRef<Camera | null>(null);
@@ -80,11 +82,12 @@ export function RoomExperience() {
     state.openDoor(); state.setLayout("mobility"); state.showClearance(false);
     if (state.bathDoorOpen) state.toggleBathDoor();
     state.setCameraZoom(1);
+    setShowAvatar(false); setShotOverride(null);
     setStoryIndex(null); setMode("orbit"); setEntered(true);
   };
   const startStory = () => {
     if (document.pointerLockElement) document.exitPointerLock();
-    setHandsEnabled(false); setEntered(true); setMode("walk");
+    setHandsEnabled(false); setShowAvatar(true); setShotOverride(null); setEntered(true); setMode("walk");
     const state = useRoomStore.getState();
     state.setLayout("existing"); state.showClearance(false); state.setCameraZoom(1);
     if (state.doorOpen) state.toggleDoor();
@@ -97,7 +100,7 @@ export function RoomExperience() {
         else if (action.type === "setLayout" && "layout" in action && action.layout === "mobility") current.setLayout(action.layout);
         else if (action.type === "showClearance" && "visible" in action) current.showClearance(action.visible === true);
       }
-      setStoryStepStarted(performance.now()); setStoryIndex(index);
+      setShotOverride(null); setStoryStepStarted(performance.now()); setStoryIndex(index);
       storyTimer.current = setTimeout(() => runStep(index + 1), step.durationMs);
     };
     runStep(0);
@@ -116,7 +119,7 @@ export function RoomExperience() {
             gl={{ antialias: true, powerPreference: "high-performance" }}
             fallback={<div className="webgl-fallback">This browser could not start the 3D room. Enable WebGL and reload.</div>}
           >
-            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} storyStep={storyIndex === null ? null : moveInDay.steps[storyIndex].id} storyStepStarted={storyStepStarted} showAvatar={showAvatar} />
+            <RoomScene entered={entered} mode={mode} onLockChange={handleLockChange} storyStep={storyIndex === null ? null : moveInDay.steps[storyIndex].id} showAvatar={storyIndex !== null && showAvatar} storyShot={shotOverride ?? (storyIndex === null ? null : moveInDay.steps[storyIndex].shot)} shotStarted={shotOverride ? shotStarted : storyStepStarted} />
           </Canvas>
         </Suspense>
       </div>
@@ -159,7 +162,6 @@ export function RoomExperience() {
             <button className="door-button" onClick={toggleDoor}>{doorOpen ? "Close entry door" : "Open entry door"}</button>
             <button className="door-button" onClick={toggleBathDoor}>{bathDoorOpen ? "Close bathroom door" : "Open bathroom door"}</button>
             <button className="door-button" onClick={startStory}>Play Move-In Day</button>
-            <label><input type="checkbox" checked={showAvatar} onChange={(e) => setShowAvatar(e.target.checked)} /> Show illustrative resident</label>
             <div className="layout-actions" aria-label="Camera zoom">
               <button onClick={() => setCameraZoom(cameraZoom / 1.15)}>Zoom out</button>
               <button onClick={() => setCameraZoom(cameraZoom * 1.15)}>Zoom in</button>
@@ -186,6 +188,9 @@ export function RoomExperience() {
           {storyIndex !== null && <section className="story-panel" aria-label="Move-In Day narrative" aria-live="polite">
             <strong>{moveInDay.title}</strong><p>{moveInDay.steps[storyIndex].text}</p>
             <label><input type="checkbox" checked={showAvatar} onChange={(e) => setShowAvatar(e.target.checked)} /> Show illustrative resident</label>
+            <div className="story-shots" role="group" aria-label="Cinematic shots">
+              {Object.entries(moveInDay.shots).map(([id, shot]) => <button key={id} aria-pressed={(shotOverride ?? moveInDay.steps[storyIndex].shot) === id} onClick={() => { setShotOverride(id); setShotStarted(performance.now()); }}>{shot.label}</button>)}
+            </div>
             <button onClick={finishStory}>Finish tour</button>
           </section>}
           {storyIndex === null && <nav className="navigation-modes" aria-label="Room navigation mode">

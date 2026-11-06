@@ -1,13 +1,14 @@
 "use client";
 
-import { ContactShadows, Environment, Html, Line, OrbitControls, PointerLockControls, SoftShadows, useTexture } from "@react-three/drei";
+import { ContactShadows, Environment, Html, Line, OrbitControls, PointerLockControls, RoundedBox, SoftShadows, useTexture } from "@react-three/drei";
 import { Bloom, BrightnessContrast, EffectComposer, FXAA, HueSaturation, SSAO, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, PerspectiveCamera, Plane, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
+import { ResidentAvatar } from "./resident-avatar";
 import moveInDay from "@/data/move-in-day.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
 import { canWalk } from "@/lib/walk-boundary";
@@ -26,10 +27,10 @@ const textureSets = {
   oak: { name: "wood_floor_worn", repeat: [1.5, 2], colorMap: true, normal: 0.3, roughness: 0.82 },
   oakLight: { name: "wood_table_001", repeat: [1, 1], colorMap: false, normal: 0.22, roughness: 0.75 },
   wall: { name: "painted_plaster_wall", repeat: [1.5, 1], colorMap: false, normal: 0.14, roughness: 0.95 },
-  linen: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.25, roughness: 0.96 },
-  linenDark: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.25, roughness: 0.96 },
-  upholstery: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.3, roughness: 0.96 },
-  upholsteryDark: { name: "denim_fabric", repeat: [2, 2], colorMap: false, normal: 0.3, roughness: 0.96 },
+  linen: { name: "denim_fabric", repeat: [5, 5], colorMap: false, normal: 0.15, roughness: 0.92 },
+  linenDark: { name: "denim_fabric", repeat: [5, 5], colorMap: false, normal: 0.15, roughness: 0.92 },
+  upholstery: { name: "denim_fabric", repeat: [4, 4], colorMap: false, normal: 0.2, roughness: 0.9 },
+  upholsteryDark: { name: "denim_fabric", repeat: [4, 4], colorMap: false, normal: 0.2, roughness: 0.9 },
 } as const;
 
 function TexturedMaterial({ materialKey }: { materialKey: keyof typeof textureSets }) {
@@ -37,7 +38,8 @@ function TexturedMaterial({ materialKey }: { materialKey: keyof typeof textureSe
   const base = `/assets/materials/${config.name}`;
   const loaded = useTexture([`${base}_Diffuse.jpg`, `${base}_nor_gl.jpg`, `${base}_Rough.jpg`]);
   const maps = useMemo(() => {
-    const copies = loaded.map((texture) => {
+    const copies = loaded.map((source) => {
+      const texture = source.clone();
       texture.wrapS = texture.wrapT = RepeatWrapping;
       texture.repeat.set(config.repeat[0], config.repeat[1]);
       texture.anisotropy = 4;
@@ -47,7 +49,9 @@ function TexturedMaterial({ materialKey }: { materialKey: keyof typeof textureSe
     copies[0].colorSpace = SRGBColorSpace;
     return copies;
   }, [loaded, config]);
-  return <meshStandardMaterial color={materialKey === "oak" ? "#ae8b72" : room.palette[materialKey]} map={config.colorMap ? maps[0] : null} normalMap={maps[1]} normalScale={new Vector2(config.normal, config.normal)} roughnessMap={maps[2]} roughness={config.roughness} metalness={0} />;
+  useEffect(() => () => maps.forEach((map) => map.dispose()), [maps]);
+  const fabric = materialKey.startsWith("linen") || materialKey.startsWith("upholstery");
+  return <meshPhysicalMaterial sheen={fabric ? 0.55 : 0} sheenRoughness={0.85} sheenColor="#c5b8a2" color={materialKey === "oak" ? "#ae8b72" : room.palette[materialKey]} map={config.colorMap ? maps[0] : null} normalMap={maps[1]} normalScale={new Vector2(config.normal, config.normal)} roughnessMap={maps[2]} roughness={config.roughness} metalness={0} />;
 }
 
 interface RoomSceneProps {
@@ -55,8 +59,9 @@ interface RoomSceneProps {
   mode: ViewMode;
   onLockChange: (locked: boolean) => void;
   storyStep: string | null;
-  storyStepStarted: number;
   showAvatar: boolean;
+  storyShot: string | null;
+  shotStarted: number;
 }
 
 function RoomMaterial({
@@ -94,6 +99,8 @@ function BoxMesh({
   castShadow?: boolean;
   receiveShadow?: boolean;
 }) {
+  const fabric = material.startsWith("linen") || material.startsWith("upholstery");
+  if (fabric) return <RoundedBox args={size} radius={Math.min(0.035, ...size.map((v) => v / 4))} smoothness={4} position={position} rotation={rotation} castShadow={castShadow} receiveShadow={receiveShadow}><RoomMaterial materialKey={material} /></RoundedBox>;
   return (
     <mesh
       position={position}
@@ -178,7 +185,7 @@ function BedObject({ object }: { object: SceneObject }) {
     <group position={object.position} rotation={object.rotation}>
       <BoxMesh position={[0, -height * 0.33, 0]} size={[width, height * 0.24, depth]} material={accent} />
       <BoxMesh position={[0, -height * 0.04, 0]} size={[width * 0.96, height * 0.34, depth * 0.96]} material={object.material} />
-      <BoxMesh position={[0, height * 0.18, -depth * 0.34]} size={[width * 0.72, height * 0.16, depth * 0.2]} material="ceiling" />
+      <BoxMesh position={[0, height * 0.18, -depth * 0.34]} size={[width * 0.72, height * 0.16, depth * 0.2]} material="linenDark" />
       <BoxMesh position={[0, height * 0.17, -depth * 0.49]} size={[width, height * 0.85, 0.055]} material={accent} />
     </group>
   );
@@ -462,21 +469,21 @@ function CameraPlacement({ entered, mode, storyStep }: { entered: boolean; mode:
   return null;
 }
 
-function StoryCamera({ step, started }: { step: string | null; started: number }) {
+function StoryCamera({ step, shot, started }: { step: string | null; shot: string | null; started: number }) {
   const { camera } = useThree();
+  const position = useMemo(() => new Vector3(), []);
+  const target = useMemo(() => new Vector3(), []);
   useFrame(() => {
-    if (!step) return;
+    if (!step || !shot || !(shot in moveInDay.shots)) return;
+    const spec = moveInDay.shots[shot as keyof typeof moveInDay.shots];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (step === "arrival" || step === "door") {
-      camera.position.set(-0.35, 1.62, 7.2); camera.lookAt(-0.35, 1.5, 3.8);
-    } else if (step === "enter") {
-      const progress = reduced ? 1 : Math.min(1, (performance.now() - started) / 5000);
-      camera.position.set(-0.35, 1.62, 7.2 - 5.4 * progress); camera.lookAt(-0.35, 1.5, -2.0);
-    } else {
-      const target = new Vector3(...room.camera.orbitPosition);
-      camera.position.lerp(target, reduced ? 1 : 0.035);
-      camera.lookAt(...room.camera.orbitTarget);
-    }
+    const hold = shot === "doorway" && (step === "arrival" || step === "door");
+    const progress = hold ? 0 : reduced ? 1 : Math.min(1, (performance.now() - started) / spec.durationMs);
+    // Constant, measured dolly speed; cut deliberately between compositions.
+    position.fromArray(spec.from).lerp(target.fromArray(spec.to), progress);
+    camera.position.copy(position);
+    position.fromArray(spec.lookFrom).lerp(target.fromArray(spec.lookTo), progress);
+    camera.lookAt(position);
   });
   return null;
 }
@@ -487,27 +494,6 @@ function StoryReachZone() {
   return <group>
     <Line points={[[x-w/2,0.07,z-d/2],[x+w/2,0.07,z-d/2],[x+w/2,0.07,z+d/2],[x-w/2,0.07,z+d/2],[x-w/2,0.07,z-d/2]]} color="#dd9a30" lineWidth={3} />
     <Html position={[x, 0.12, z]} center distanceFactor={10}><div className="overlay-label">Illustrative: 30 × 48 in clear floor<br />at workstation reach zone<br />Reach and access unverified</div></Html>
-  </group>;
-}
-
-function ResidentAvatar() {
-  const root = useRef<Group>(null);
-  const left = useRef<Group>(null); const right = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (!root.current) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = reduced ? 0 : clock.elapsedTime;
-    root.current.position.z = 1.35 - (Math.sin(t * 0.45) + 1) * 0.7;
-    root.current.rotation.y = Math.cos(t * 0.45) > 0 ? Math.PI : 0;
-    if (left.current && right.current) { left.current.rotation.x = reduced ? 0 : Math.sin(t * 3) * 0.45; right.current.rotation.x = -left.current.rotation.x; }
-  });
-  return <group ref={root} position={[0, 0, 1.35]}>
-    <mesh position={[0, 1.52, 0]} castShadow><sphereGeometry args={[0.11, 16, 12]} /><meshStandardMaterial color="#a66c4c" roughness={0.85} /></mesh>
-    <mesh position={[0, 1.15, 0]} castShadow><capsuleGeometry args={[0.16, 0.4, 4, 10]} /><meshStandardMaterial color="#435b75" roughness={0.9} /></mesh>
-    <group ref={left} position={[-0.09, 0.65, 0]}><mesh position={[0,-0.32,0]} castShadow><capsuleGeometry args={[0.065,0.52,4,8]} /><meshStandardMaterial color="#343b40" /></mesh></group>
-    <group ref={right} position={[0.09, 0.65, 0]}><mesh position={[0,-0.32,0]} castShadow><capsuleGeometry args={[0.065,0.52,4,8]} /><meshStandardMaterial color="#343b40" /></mesh></group>
-    <mesh position={[-0.23,1.14,0]} rotation={[0,0,-0.12]} castShadow><capsuleGeometry args={[0.055,0.42,4,8]} /><meshStandardMaterial color="#435b75" /></mesh>
-    <mesh position={[0.23,1.14,0]} rotation={[0,0,0.12]} castShadow><capsuleGeometry args={[0.055,0.42,4,8]} /><meshStandardMaterial color="#435b75" /></mesh>
   </group>;
 }
 
@@ -594,7 +580,7 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
 }
 /* eslint-enable react-hooks/immutability */
 
-export function RoomScene({ entered, mode, onLockChange, storyStep, storyStepStarted, showAvatar }: RoomSceneProps) {
+export function RoomScene({ entered, mode, onLockChange, storyStep, showAvatar, storyShot, shotStarted }: RoomSceneProps) {
   const orbitRef = useRef<OrbitControlsImpl>(null);
   const previousOrbit = useRef(useRoomStore.getState().cameraOrbit);
   useFrame(() => {
@@ -609,18 +595,19 @@ export function RoomScene({ entered, mode, onLockChange, storyStep, storyStepSta
   });
   const furniture = useRoomStore((s) => s.furniture);
   const dragging = useRoomStore((s) => s.dragging);
-  const renderMode = storyStep && ["layout", "clearance", "finish"].includes(storyStep) ? "orbit" : mode;
+  const renderMode = storyStep ? (storyShot && moveInDay.shots[storyShot as keyof typeof moveInDay.shots]?.cutaway ? "orbit" : "walk") : mode;
   return (
     <>
       <color attach="background" args={["#d9dfdb"]} />
       <fog attach="fog" args={["#d9dfdb", 13, 24]} />
       <SoftShadows size={18} samples={12} focus={0.45} />
       <Environment files="/assets/materials/kloppenheim_06_puresky_hdri.hdr" environmentIntensity={0.45} />
-      <ambientLight color={room.lighting.ambient.color} intensity={0.55} />
+      <hemisphereLight args={["#e6eeff", "#84745e", 0.5]} />
+      <ambientLight color={room.lighting.ambient.color} intensity={0.32} />
       <directionalLight
         castShadow
         color={room.lighting.daylight.color}
-        intensity={4.2}
+        intensity={3.1}
         position={room.lighting.daylight.position}
         shadow-mapSize-width={room.lighting.daylight.shadowMapSize}
         shadow-mapSize-height={room.lighting.daylight.shadowMapSize}
@@ -639,10 +626,10 @@ export function RoomScene({ entered, mode, onLockChange, storyStep, storyStepSta
         {furniture.map((object) => <MovableFurniture key={object.id} object={object} enabled={entered && mode === "orbit"} />)}
         <MobilityOverlay />
         {storyStep === "clearance" && <StoryReachZone />}
-        {showAvatar && <ResidentAvatar />}
+        {storyStep && showAvatar && <Suspense fallback={null}><ResidentAvatar walking={["layout", "window", "clearance"].includes(storyStep)} /></Suspense>}
       </group>
       <CameraPlacement entered={entered} mode={mode} storyStep={storyStep} />
-      <StoryCamera step={storyStep} started={storyStepStarted} />
+      <StoryCamera step={storyStep} shot={storyShot} started={shotStarted} />
       <CameraZoom />
       <OrbitControls
         ref={orbitRef}
