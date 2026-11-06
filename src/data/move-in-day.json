@@ -16,7 +16,8 @@
       "durationMs": 3500,
       "text": "Move-in day starts at the entry. Let\u2019s explore the room together.",
       "actions": [],
-      "shot": "doorway"
+      "shot": "doorway",
+      "title": "Your move-in day"
     },
     {
       "id": "door",
@@ -27,7 +28,8 @@
           "type": "openDoor"
         }
       ],
-      "shot": "doorway"
+      "shot": "doorway",
+      "title": "An open welcome"
     },
     {
       "id": "enter",
@@ -38,7 +40,8 @@
           "type": "enterRoom"
         }
       ],
-      "shot": "doorway"
+      "shot": "doorway",
+      "title": "Step inside"
     },
     {
       "id": "layout",
@@ -53,18 +56,12 @@
           "type": "surveyRoom"
         }
       ],
-      "shot": "beds"
-    },
-    {
-      "id": "window",
-      "durationMs": 6000,
-      "text": "Daylight reaches the desks along the window wall. The room stays shared; the central path stays open.",
-      "shot": "window",
-      "actions": []
+      "shot": "beds",
+      "title": "Make room to move"
     },
     {
       "id": "clearance",
-      "durationMs": 9000,
+      "durationMs": 5000,
       "text": "Illustrative targets show a 60-inch turning area and a 30-by-48-inch clear floor area at the workstation reach zone. Actual reach and access need on-site review.",
       "actions": [
         {
@@ -72,19 +69,156 @@
           "visible": true
         }
       ],
-      "shot": "overhead"
+      "shot": "overhead",
+      "title": "Understand the clear space"
     },
     {
-      "id": "finish",
-      "durationMs": 3500,
-      "text": "Your tour is complete. Explore Layout B and adjust the room yourself.",
+      "id": "bedding",
+      "title": "Make the bed",
+      "durationMs": 0,
+      "text": "Choose a bedding arrangement. Preview each option, then continue when it feels right.",
+      "shot": "bedding",
       "actions": [
         {
           "type": "showClearance",
           "visible": false
         }
       ],
-      "shot": "overhead"
+      "choice": {
+        "key": "bedding",
+        "options": [
+          {
+            "id": "slate",
+            "label": "Tailored slate",
+            "detail": "A full duvet and paired pillows.",
+            "result": "Slate bedding is in place: a calm, tailored finish."
+          },
+          {
+            "id": "sage",
+            "label": "Layered sage",
+            "detail": "Soft green linen with a folded throw.",
+            "result": "Sage linen and a warm throw soften the sleeping area."
+          },
+          {
+            "id": "sand",
+            "label": "Folded sand",
+            "detail": "A lighter cover folded at the foot.",
+            "result": "The sand cover is folded back for a lighter arrangement."
+          }
+        ]
+      }
+    },
+    {
+      "id": "decor",
+      "title": "Make space for yourself",
+      "durationMs": 0,
+      "text": "Add a personal touch without filling the center of the room. These additions are illustrative.",
+      "shot": "decor",
+      "actions": [],
+      "choice": {
+        "key": "decor",
+        "options": [
+          {
+            "id": "plants",
+            "label": "Bring in greenery",
+            "detail": "Potted plants at the desks.",
+            "result": "Greenery sits at the perimeter, away from the center route."
+          },
+          {
+            "id": "prints",
+            "label": "Hang a print",
+            "detail": "A pair of framed abstract studies.",
+            "result": "Two framed studies give the wall a personal rhythm."
+          },
+          {
+            "id": "lamp",
+            "label": "Add a reading lamp",
+            "detail": "A warm pool of light at the desk.",
+            "result": "A reading lamp brings a focused, warm accent to the desk."
+          },
+          {
+            "id": "collected",
+            "label": "A collected room",
+            "detail": "Greenery, framed art, and a desk lamp.",
+            "result": "Plants, prints, and a lamp create a considered, lived-in room."
+          }
+        ]
+      }
+    },
+    {
+      "id": "friend",
+      "title": "Room for company",
+      "durationMs": 0,
+      "text": "Choose how to spend a study break. A study partner visits briefly; the shared room stays the same.",
+      "shot": "study",
+      "actions": [],
+      "choice": {
+        "key": "friend",
+        "options": [
+          {
+            "id": "focused",
+            "label": "Invite a study partner",
+            "detail": "Share a focused work session.",
+            "result": "Your study partner has arrived. The visit lasts 12 seconds."
+          },
+          {
+            "id": "notes",
+            "label": "Compare notes",
+            "detail": "A quick catch-up by the desks.",
+            "result": "A friend stops by to compare notes for 12 seconds."
+          },
+          {
+            "id": "solo",
+            "label": "Keep it quiet",
+            "detail": "Settle into an individual study session.",
+            "result": "A quiet study session, with the room to yourself."
+          }
+        ]
+      }
+    },
+    {
+      "id": "evening",
+      "title": "Set the evening mood",
+      "durationMs": 0,
+      "text": "Watch the window light and room lighting change. You can fine-tune the time of day at any point.",
+      "shot": "window",
+      "actions": [],
+      "choice": {
+        "key": "time",
+        "options": [
+          {
+            "id": "day",
+            "label": "Daylight",
+            "detail": "Clear, soft light for study.",
+            "result": "Daylight returns to the window wall."
+          },
+          {
+            "id": "golden",
+            "label": "Golden hour",
+            "detail": "Warm light and a slower pace.",
+            "result": "Golden light warms the room as the day winds down."
+          },
+          {
+            "id": "night",
+            "label": "Cozy night",
+            "detail": "Cool windows, warm lamps, gentle fill.",
+            "result": "Night settles outside; warm task and room lighting stay on."
+          }
+        ]
+      }
+    },
+    {
+      "id": "finish",
+      "title": "A room for your day",
+      "durationMs": 0,
+      "text": "Your choices have shaped this move-in day. Take one last look, or return to explore Layout B. Story additions will be cleared.",
+      "shot": "overhead",
+      "actions": [
+        {
+          "type": "showClearance",
+          "visible": false
+        }
+      ]
     }
   ],
   "shots": {
@@ -187,6 +321,216 @@
       ],
       "durationMs": 9000,
       "cutaway": true
+    },
+    "study": {
+      "label": "Study together",
+      "from": [
+        -3.8,
+        3.5,
+        4.1
+      ],
+      "to": [
+        -3.6,
+        3.4,
+        3.9
+      ],
+      "lookFrom": [
+        0,
+        0.8,
+        -0.4
+      ],
+      "lookTo": [
+        0,
+        0.8,
+        -0.4
+      ],
+      "durationMs": 6500,
+      "cutaway": true
+    },
+    "bedding": {
+      "label": "Bedding detail",
+      "from": [
+        0.4,
+        1.55,
+        1.2
+      ],
+      "to": [
+        0.2,
+        1.55,
+        1.0
+      ],
+      "lookFrom": [
+        -1.5,
+        0.5,
+        -1.1
+      ],
+      "lookTo": [
+        -1.5,
+        0.5,
+        -1.2
+      ],
+      "durationMs": 6000,
+      "cutaway": false
+    },
+    "decor": {
+      "label": "Personal touches",
+      "from": [
+        1.7,
+        1.6,
+        1.5
+      ],
+      "to": [
+        1.6,
+        1.6,
+        1.3
+      ],
+      "lookFrom": [
+        -1.2,
+        1.2,
+        -1.2
+      ],
+      "lookTo": [
+        -1.2,
+        1.2,
+        -1.3
+      ],
+      "durationMs": 6000,
+      "cutaway": false
     }
+  },
+  "dressing": {
+    "bedding": {
+      "slate": {
+        "color": "#586b82",
+        "pillow": "#e6e1d5",
+        "length": 1.68
+      },
+      "sage": {
+        "color": "#8b9c88",
+        "pillow": "#e6dfce",
+        "length": 1.62
+      },
+      "sand": {
+        "color": "#c4ae8e",
+        "pillow": "#eee7d8",
+        "length": 1.05
+      }
+    },
+    "plantPositions": [
+      [
+        -1.09,
+        0.75,
+        -2.18
+      ],
+      [
+        1.09,
+        0.75,
+        -2.18
+      ]
+    ],
+    "printPositions": [
+      [
+        -2.185,
+        1.65,
+        -0.7
+      ],
+      [
+        -2.185,
+        1.65,
+        0.05
+      ]
+    ],
+    "lampPosition": [
+      -0.45,
+      0.75,
+      -2.15
+    ],
+    "friendVisits": {
+      "focused": {
+        "position": [
+          0.67,
+          0,
+          -0.72
+        ],
+        "facing": 3.14159265,
+        "notebook": [
+          0.65,
+          0.76,
+          -2.12
+        ]
+      },
+      "notes": {
+        "position": [
+          0.25,
+          0,
+          -1.45
+        ],
+        "facing": -1.57079633,
+        "notebook": [
+          -0.65,
+          0.76,
+          -2.12
+        ]
+      }
+    }
+  },
+  "lighting": [
+    {
+      "sky": "#d9dfdb",
+      "sun": "#fff2df",
+      "sunIntensity": 3.1,
+      "ambient": "#f5eee2",
+      "ambientIntensity": 0.32,
+      "environment": 0.45,
+      "window": "#c6deeb",
+      "lamps": 0
+    },
+    {
+      "sky": "#baa08b",
+      "sun": "#ffbb78",
+      "sunIntensity": 2.3,
+      "ambient": "#f3cfaa",
+      "ambientIntensity": 0.32,
+      "environment": 0.32,
+      "window": "#f3b67c",
+      "lamps": 0.8
+    },
+    {
+      "sky": "#162238",
+      "sun": "#859bc9",
+      "sunIntensity": 0.16,
+      "ambient": "#c4cddd",
+      "ambientIntensity": 0.25,
+      "environment": 0.12,
+      "window": "#182d52",
+      "lamps": 2.2
+    }
+  ],
+  "residentPositions": {
+    "bedding": [
+      0.55,
+      0,
+      -0.4
+    ],
+    "decor": [
+      -0.45,
+      0,
+      0.3
+    ],
+    "friend": [
+      -0.55,
+      0,
+      -0.6
+    ],
+    "evening": [
+      -0.5,
+      0,
+      0.2
+    ],
+    "finish": [
+      -0.5,
+      0,
+      0.2
+    ]
   }
 }
