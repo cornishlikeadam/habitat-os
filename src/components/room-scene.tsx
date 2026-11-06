@@ -4,6 +4,7 @@ import { Html, Line, OrbitControls, PointerLockControls, SoftShadows } from "@re
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Group, MathUtils, PerspectiveCamera, Plane, Vector3 } from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import roomData from "@/data/chatham-room.json";
 import { movableKinds, useRoomStore, type Furniture } from "@/store/room-store";
 import type {
@@ -502,6 +503,18 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
 /* eslint-enable react-hooks/immutability */
 
 export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
+  const orbitRef = useRef<OrbitControlsImpl>(null);
+  const previousOrbit = useRef(useRoomStore.getState().cameraOrbit);
+  useFrame(() => {
+    const next = useRoomStore.getState().cameraOrbit;
+    const previous = previousOrbit.current;
+    previousOrbit.current = next;
+    if (!orbitRef.current || !entered || mode !== "orbit") return;
+    if (next.x !== previous.x || next.y !== previous.y) {
+      orbitRef.current.setAzimuthalAngle(orbitRef.current.getAzimuthalAngle() + (next.x - previous.x) * 3);
+      orbitRef.current.setPolarAngle(MathUtils.clamp(orbitRef.current.getPolarAngle() + (next.y - previous.y) * 3, 0.32, Math.PI / 2.08));
+    }
+  });
   const furniture = useRoomStore((s) => s.furniture);
   const dragging = useRoomStore((s) => s.dragging);
   return (
@@ -535,6 +548,7 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
       <CameraPlacement entered={entered} mode={mode} />
       <CameraZoom />
       <OrbitControls
+        ref={orbitRef}
         enabled={entered && mode === "orbit" && !dragging}
         makeDefault={mode === "orbit"}
         target={room.camera.orbitTarget}

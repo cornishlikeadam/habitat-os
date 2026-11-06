@@ -126,7 +126,7 @@ export function RoomExperience() {
             {handsEnabled && <div className="hand-preview">
               <div className="hand-video"><video ref={hands.videoRef} muted playsInline /><canvas ref={hands.canvasRef} width={320} height={240} /></div>
               <p role="status">{mode === "orbit" ? hands.status : "Switch to Orbit to use hand tracking."}</p>
-              <p>Pinch near an item to move it. Spread two hands to zoom. Swipe an open palm to switch layouts.</p>
+              <p>Pinch near furniture to grab · Open hand to drop · Two hands to zoom · Layout buttons only</p>
             </div>}
             <label htmlFor="furniture-select">Select furniture</label>
             <select id="furniture-select" value={selected ?? ""} onChange={(e) => select(e.target.value || null)}>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { movableKinds, useRoomStore } from "@/store/room-store";
 import type { HandLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
+import { GestureRules } from "./gesture-rules";
 
 const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm";
@@ -23,13 +24,8 @@ export function useHandTracking(enabled: boolean, allowed: boolean, cameraRef: R
     let tracker: HandLandmarker | undefined;
     let frame = 0;
     let lastVideo = -1;
-    let lastAction = 0;
-    let swipeCooldown = 0;
-    let palmStart: { x: number; time: number } | null = null;
-    let grabbed: { id: string; start: Vector3; position: Vector3 } | null = null;
-    let pinchFrames = 0;
-    let releaseFrames = 0;
-    let zoomStart: { distance: number; zoom: number } | null = null;
+    const rules = new GestureRules();
+    let grabbed: { id: string; start: Vector3; position: Vector3; angle: number; rotation: number } | null = null;
     const ray = new Raycaster();
     const floor = new Plane(new Vector3(0, 1, 0), 0);
     const point = new Vector3();
@@ -56,53 +52,44 @@ export function useHandTracking(enabled: boolean, allowed: boolean, cameraRef: R
       if (video && tracker && video.readyState >= 2 && video.currentTime !== lastVideo) {
         lastVideo = video.currentTime;
         try {
-          const hands = tracker.detectForVideo(video, now).landmarks;
+          const result = tracker.detectForVideo(video, now);
+          const hands = result.landmarks;
           draw(hands);
           const state = useRoomStore.getState();
-          if (hands.length >= 2) {
-            grabbed = null; pinchFrames = 0; palmStart = null;
-            const d = distance(hands[0][9], hands[1][9]);
-            if (!zoomStart && d > 0.05) zoomStart = { distance: d, zoom: state.cameraZoom };
-            if (zoomStart && now - lastAction > 70) { state.setCameraZoom(zoomStart.zoom * d / zoomStart.distance); lastAction = now; }
-          } else {
-            zoomStart = null;
-            const hand = hands[0];
-            if (!hand) { grabbed = null; pinchFrames = 0; releaseFrames = 0; palmStart = null; }
-            else {
-              const palmSize = Math.max(distance(hand[0], hand[9]), 0.03);
-              const pinch = distance(hand[4], hand[8]) / palmSize;
-              const x = (hand[4].x + hand[8].x) / 2;
-              const y = (hand[4].y + hand[8].y) / 2;
-              if (pinch < 0.42) { pinchFrames++; releaseFrames = 0; } else if (pinch > 0.65) { releaseFrames++; pinchFrames = 0; }
-              if (releaseFrames >= 3) grabbed = null;
-              if (!grabbed && pinchFrames >= 3) {
+          const action = rules.update(hands.map((hand, index) => ({
+            id: result.handedness[index]?.[0]?.categoryName ?? String(index),
+            x: (hand[4].x + hand[8].x) / 2, y: (hand[4].y + hand[8].y) / 2,
+            palmX: hand[9].x, palmY: hand[9].y,
+            pinch: distance(hand[4], hand[8]) / Math.max(distance(hand[0], hand[9]), 0.03),
+            open: [8,12,16,20].every((tip) => distance(hand[tip], hand[0]) > distance(hand[tip - 2], hand[0]) * 1.15),
+            angle: Math.atan2(hand[9].y - hand[0].y, hand[9].x - hand[0].x),
+          })), now);
+          if (action?.type === "drop") { grabbed = null; setStatus("Dropped · ready after a brief pause"); }
+          if (action?.type === "grab") {
+                const { x, y, angle } = action.hand;
                 const camera = cameraRef.current;
                 const floorPoint = projectToFloor(x, y);
                 if (camera && floorPoint) {
                   let nearest: typeof state.furniture[number] | undefined;
-                  let best = 0.18;
+                  let best = 0.1;
                   for (const item of state.furniture) {
                     if (item.stowed || !movableKinds.has(item.kind)) continue;
                     const projected = new Vector3(...item.position).project(camera);
                     const d = Math.hypot((projected.x + 1) / 2 - (1 - x), (1 - projected.y) / 2 - y);
                     if (d < best) { best = d; nearest = item; }
                   }
-                  if (nearest) { state.select(nearest.id); grabbed = { id: nearest.id, start: floorPoint, position: new Vector3(...nearest.position) }; }
+                  if (nearest) { state.select(nearest.id); grabbed = { id: nearest.id, start: floorPoint, position: new Vector3(...nearest.position), angle, rotation: nearest.rotation[1] }; setStatus(`Holding ${nearest.label}`); }
+                  else setStatus("Pinch closer to furniture");
                 }
-              }
-              if (grabbed && pinch < 0.65 && now - lastAction > 70) {
-                const p = projectToFloor(x, y);
-                if (p) { const target = p.sub(grabbed.start).add(grabbed.position); state.moveFurniture(grabbed.id, [target.x, grabbed.position.y, target.z]); lastAction = now; }
-              }
-              const open = [8,12,16,20].every((tip) => distance(hand[tip], hand[0]) > distance(hand[tip - 2], hand[0]) * 1.15);
-              if (!grabbed && open && pinch > 0.8) {
-                if (!palmStart || now - palmStart.time > 800) palmStart = { x: hand[9].x, time: now };
-                else if (Math.abs(hand[9].x - palmStart.x) > 0.2 && now > swipeCooldown) {
-                  state.setLayout(state.layout === "existing" ? "mobility" : "existing"); swipeCooldown = now + 1600; palmStart = null;
-                }
-              } else palmStart = null;
-            }
           }
+          if (action?.type === "move" && grabbed && !state.dragging) {
+            const p = projectToFloor(action.hand.x, action.hand.y);
+            if (p) { const target = p.sub(grabbed.start).add(grabbed.position); state.moveFurniture(grabbed.id, [target.x, grabbed.position.y, target.z]); }
+            const delta = action.hand.angle - grabbed.angle;
+            state.rotateFurniture(grabbed.id, grabbed.rotation - Math.atan2(Math.sin(delta), Math.cos(delta)));
+          }
+          if (action?.type === "zoom") { state.setCameraZoom(state.cameraZoom * action.ratio); setStatus("Two hands · zooming camera"); }
+          if (action?.type === "orbit") { state.orbitCamera(action.dx, action.dy); setStatus("Open palm · orbiting camera"); }
         } catch { setStatus("Tracking error. Turn tracking off and try again."); stopped = true; stream?.getTracks().forEach((track) => track.stop()); tracker.close(); return; }
       }
       frame = requestAnimationFrame(tick);
