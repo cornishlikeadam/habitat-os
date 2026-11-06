@@ -537,7 +537,25 @@
           "confidence": "inferred"
         }
       ]
+    },
+    "mobility": {
+      "id": "mobility",
+      "label": "Layout B · Mobility-optimized",
+      "description": "Illustrative arrangement; stowed pieces are removed from the room. Verify on site.",
+      "transforms": {
+        "desk-west": { "position": [-0.72, 0.38, -2.25] },
+        "desk-east": { "position": [0.72, 0.38, -2.25] },
+        "center-table": { "stowed": true },
+        "center-chair": { "stowed": true }
+      }
     }
+  },
+  "mobilityOverlay": {
+    "turningCenter": [0, 0.04, 1.65],
+    "turningDiameter": 1.525,
+    "routeWidth": 0.915,
+    "routeStart": [0, 0.045, 2.72],
+    "routeEnd": [0, 0.045, -1.05]
   },
   "activeLayout": "existing"
 }

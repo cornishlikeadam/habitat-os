@@ -5,6 +5,7 @@ import { Suspense, useCallback, useState } from "react";
 import roomData from "@/data/chatham-room.json";
 import type { RoomConfig, ViewMode } from "@/types/room";
 import { RoomScene } from "./room-scene";
+import { useRoomStore } from "@/store/room-store";
 
 const room = roomData as unknown as RoomConfig;
 
@@ -38,6 +39,17 @@ export function RoomExperience() {
   const [entered, setEntered] = useState(false);
   const [mode, setMode] = useState<ViewMode>("orbit");
   const [pointerLocked, setPointerLocked] = useState(false);
+  const layout = useRoomStore((s) => s.layout);
+  const setLayout = useRoomStore((s) => s.setLayout);
+  const mobility = useRoomStore((s) => s.mobility);
+  const setMobility = useRoomStore((s) => s.setMobility);
+  const doorOpen = useRoomStore((s) => s.doorOpen);
+  const toggleDoor = useRoomStore((s) => s.toggleDoor);
+  const furniture = useRoomStore((s) => s.furniture);
+  const selected = useRoomStore((s) => s.selected);
+  const select = useRoomStore((s) => s.select);
+  const move = useRoomStore((s) => s.moveFurniture);
+  const selectedObject = furniture.find((item) => item.id === selected);
   const handleLockChange = useCallback((locked: boolean) => setPointerLocked(locked), []);
 
   const setNavigationMode = (nextMode: ViewMode) => {
@@ -88,6 +100,24 @@ export function RoomExperience() {
         </section>
       ) : (
         <>
+          <section className="layout-panel" aria-label="Room layout and accessibility">
+            <strong>Room layout</strong>
+            <div className="layout-actions">
+              <button aria-pressed={layout === "existing"} onClick={() => setLayout("existing")}>A · As-found</button>
+              <button aria-pressed={layout === "mobility"} onClick={() => setLayout("mobility")}>B · Mobility</button>
+            </div>
+            <label><input type="checkbox" checked={mobility} onChange={(e) => setMobility(e.target.checked)} /> Show mobility targets</label>
+            <button className="door-button" onClick={toggleDoor}>{doorOpen ? "Close entry door" : "Open entry door"}</button>
+            <label htmlFor="furniture-select">Select furniture</label>
+            <select id="furniture-select" value={selected ?? ""} onChange={(e) => select(e.target.value || null)}>
+              <option value="">Choose an item</option>
+              {furniture.filter((item) => !item.stowed && ["bed", "desk", "table", "chair"].includes(item.kind)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+            {selectedObject && <div className="nudge-actions" aria-label="Move selected furniture">
+              {([[-0.1, 0, "West"], [0.1, 0, "East"], [0, -0.1, "North"], [0, 0.1, "South"]] as const).map(([x, z, label]) => <button key={label} onClick={() => move(selectedObject.id, [selectedObject.position[0] + x, selectedObject.position[1], selectedObject.position[2] + z])}>{label}</button>)}
+            </div>}
+            <p>Drag furniture in Orbit view. Targets cover the main room only; doors, entry and fixture clearances are not checked. Positions are illustrative. Layout B stows the table and center chair.</p>
+          </section>
           <nav className="navigation-modes" aria-label="Room navigation mode">
             {(["orbit", "walk"] as ViewMode[]).map((item) => (
               <button type="button" key={item} className={mode === item ? "is-active" : undefined} aria-pressed={mode === item} onClick={() => setNavigationMode(item)}>

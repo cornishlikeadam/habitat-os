@@ -69,7 +69,8 @@ export interface RoomLayout {
   id: string;
   label: string;
   description: string;
-  furniture: SceneObject[];
+  furniture?: SceneObject[];
+  transforms?: Record<string, { position?: Vector3Tuple; stowed?: boolean }>;
 }
 
 export interface RoomConfig {
@@ -123,5 +124,6 @@ export interface RoomConfig {
   openings: SceneObject[];
   fixedElements: SceneObject[];
   layouts: Record<string, RoomLayout>;
+  mobilityOverlay: { turningCenter: Vector3Tuple; turningDiameter: number; routeWidth: number; routeStart: Vector3Tuple; routeEnd: Vector3Tuple };
   activeLayout: string;
 }

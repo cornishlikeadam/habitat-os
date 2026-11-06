@@ -34,6 +34,9 @@ The current page includes:
 - Orbit navigation plus a pointer-lock Walk mode using WASD or arrow keys.
 - The documented room shell, openings, kitchenette, bath fixtures, and major as-found furniture.
 - Ambient and north-window daylight lighting.
+- Layout A and a mobility-focused Layout B; select and drag furniture in Orbit view or use directional controls.
+- Illustrative turning and main-room route targets update as furniture moves; these are not a complete accessibility assessment.
+- An operable entry door.
 
 Spatial geometry, dimensions, materials, camera positions, lighting, and furniture transforms live in [`src/data/chatham-room.json`](src/data/chatham-room.json). Layouts can be added or swapped there without changing the scene component.
 

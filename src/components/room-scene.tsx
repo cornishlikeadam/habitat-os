@@ -1,10 +1,11 @@
 "use client";
 
-import { OrbitControls, PointerLockControls, SoftShadows } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
+import { Html, Line, OrbitControls, PointerLockControls, SoftShadows } from "@react-three/drei";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { MathUtils, Vector3 } from "three";
+import { Group, MathUtils, Plane, Vector3 } from "three";
 import roomData from "@/data/chatham-room.json";
+import { useRoomStore, type Furniture } from "@/store/room-store";
 import type {
   BoxPart,
   MaterialKey,
@@ -114,14 +115,19 @@ function WindowObject({ object }: { object: SceneObject }) {
 
 function DoorObject({ object }: { object: SceneObject }) {
   const [width, height, depth] = object.size;
+  const open = useRoomStore((s) => s.doorOpen);
+  const toggle = useRoomStore((s) => s.toggleDoor);
   return (
     <group position={object.position} rotation={object.rotation}>
+      <group position={[-width / 2, 0, 0]} rotation={[0, object.id === "D1" && open ? -Math.PI / 2 : 0, 0]} onClick={(e) => { if (object.id === "D1") { e.stopPropagation(); toggle(); } }}>
+      <group position={[width / 2, 0, 0]}>
       <BoxMesh size={object.size} material={object.material} />
       <mesh position={[width * 0.36, 0, depth * 0.72]} castShadow>
         <sphereGeometry args={[0.045, 18, 18]} />
         <RoomMaterial materialKey="metal" roughness={0.3} />
       </mesh>
       <BoxMesh position={[0, height * 0.39, depth * 0.6]} size={[width * 0.82, 0.025, depth * 0.35]} material="oak" />
+      </group></group>
     </group>
   );
 }
@@ -328,6 +334,75 @@ function SceneObjectRenderer({ object }: { object: SceneObject }) {
   }
 }
 
+const dragPlane = new Plane(new Vector3(0, 1, 0), 0);
+const dragPoint = new Vector3();
+function MovableFurniture({ object, enabled }: { object: Furniture; enabled: boolean }) {
+  const group = useRef<Group>(null);
+  const select = useRoomStore((s) => s.select);
+  const selected = useRoomStore((s) => s.selected === object.id);
+  const setDragging = useRoomStore((s) => s.setDragging);
+  const move = useRoomStore((s) => s.moveFurniture);
+  const dragging = useRef(false);
+  const offset = useRef(new Vector3());
+  const movable = ["bed", "desk", "table", "chair"].includes(object.kind);
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const factor = reduced || dragging.current ? 1 : 1 - Math.exp(-delta * 9);
+    group.current.position.lerp(new Vector3(...object.position), factor);
+  });
+  const down = (e: ThreeEvent<PointerEvent>) => {
+    if (!enabled || !movable || e.button !== 0) return;
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(dragPlane, dragPoint)) return;
+    offset.current.set(object.position[0] - dragPoint.x, 0, object.position[2] - dragPoint.z);
+    select(object.id); dragging.current = true; setDragging(true);
+    (e.target as Element).setPointerCapture(e.pointerId);
+  };
+  const motion = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current || !e.ray.intersectPlane(dragPlane, dragPoint)) return;
+    e.stopPropagation();
+    move(object.id, [dragPoint.x + offset.current.x, object.position[1], dragPoint.z + offset.current.z]);
+  };
+  const end = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current) return;
+    dragging.current = false; setDragging(false);
+    (e.target as Element).releasePointerCapture(e.pointerId);
+  };
+  if (object.stowed) return null;
+  return <group ref={group} position={object.position} onPointerDown={down} onPointerMove={motion} onPointerUp={end} onPointerCancel={end}>
+    <SceneObjectRenderer object={{ ...object, position: [0, 0, 0] }} />
+    {selected && <mesh position={[0, -object.position[1] + 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.4, 0.44, 48]} /><meshBasicMaterial color="#e6a23c" depthTest={false} /></mesh>}
+  </group>;
+}
+
+function MobilityOverlay() {
+  const active = useRoomStore((s) => s.mobility);
+  const furniture = useRoomStore((s) => s.furniture);
+  const spec = room.mobilityOverlay;
+  if (!active) return null;
+  const radius = spec.turningDiameter / 2;
+  const obstacles = [...furniture.filter((item) => !item.stowed), ...room.fixedElements];
+  const bounds = obstacles.map((item) => {
+    const c = Math.abs(Math.cos(item.rotation[1])); const s = Math.abs(Math.sin(item.rotation[1]));
+    return { x: item.position[0], z: item.position[2], hx: (item.size[0] * c + item.size[2] * s) / 2, hz: (item.size[0] * s + item.size[2] * c) / 2 };
+  });
+  const circleBlocked = bounds.some((b) => {
+    const dx = Math.max(Math.abs(b.x - spec.turningCenter[0]) - b.hx, 0);
+    const dz = Math.max(Math.abs(b.z - spec.turningCenter[2]) - b.hz, 0);
+    return dx * dx + dz * dz < radius * radius;
+  });
+  const half = spec.routeWidth / 2;
+  const routeBlocked = bounds.some((b) => b.x - b.hx < half && b.x + b.hx > -half && b.z + b.hz > spec.routeEnd[2] && b.z - b.hz < spec.routeStart[2]);
+  const circle = Array.from({ length: 65 }, (_, i): Vector3Tuple => [spec.turningCenter[0] + Math.cos(i * Math.PI / 32) * radius, spec.turningCenter[1], spec.turningCenter[2] + Math.sin(i * Math.PI / 32) * radius]);
+  return <group>
+    <Line points={circle} color={circleBlocked ? "#e69a32" : "#168275"} lineWidth={3} />
+    {[-half, half].map((x) => <Line key={x} points={[[x, 0.05, spec.routeStart[2]], [x, 0.05, spec.routeEnd[2]]]} color={routeBlocked ? "#e69a32" : "#168275"} lineWidth={3} />)}
+    <Html position={spec.turningCenter} center distanceFactor={10}><div className="overlay-label">60 in turning target<br />{circleBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
+    <Html position={spec.routeEnd} center distanceFactor={10}><div className="overlay-label">36 in main-room route target<br />{routeBlocked ? "Potential obstruction" : "No modeled obstruction"}</div></Html>
+  </group>;
+}
+
 function CameraPlacement({ entered, mode }: { entered: boolean; mode: ViewMode }) {
   const { camera } = useThree();
   useEffect(() => {
@@ -416,7 +491,8 @@ function FirstPersonController({ active, onLockChange }: { active: boolean; onLo
 /* eslint-enable react-hooks/immutability */
 
 export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
-  const layout = room.layouts[room.activeLayout];
+  const furniture = useRoomStore((s) => s.furniture);
+  const dragging = useRoomStore((s) => s.dragging);
   return (
     <>
       <color attach="background" args={["#d9dfdb"]} />
@@ -442,11 +518,12 @@ export function RoomScene({ entered, mode, onLockChange }: RoomSceneProps) {
         {room.walls.map((part) => <ArchitecturalBox key={part.id} part={part} mode={mode} cutaway />)}
         {room.openings.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
         {room.fixedElements.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
-        {layout.furniture.map((object) => <SceneObjectRenderer key={object.id} object={object} />)}
+        {furniture.map((object) => <MovableFurniture key={object.id} object={object} enabled={entered && mode === "orbit"} />)}
+        <MobilityOverlay />
       </group>
       <CameraPlacement entered={entered} mode={mode} />
       <OrbitControls
-        enabled={entered && mode === "orbit"}
+        enabled={entered && mode === "orbit" && !dragging}
         makeDefault={mode === "orbit"}
         target={room.camera.orbitTarget}
         minDistance={4.6}
