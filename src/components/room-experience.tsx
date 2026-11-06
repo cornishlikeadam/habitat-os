@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { projectLinks } from "@/data/project-links";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Camera } from "three";
@@ -164,6 +166,7 @@ export function RoomExperience() {
             <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h13M13 7l5 5-5 5" /></svg>
           </button>
           <button type="button" className="story-start" onClick={startStory}>Play Move-In Day</button>
+          <nav className="room-project-links" aria-label="About this project">{projectLinks.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}</nav>
         </section>
       ) : (
         <>

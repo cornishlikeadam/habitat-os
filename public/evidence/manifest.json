@@ -1,0 +1,77 @@
+{
+  "capturedAtUtc": "2026-11-06T18:25:13.242047+00:00",
+  "sourceUrl": "https://habitat-os-roan.vercel.app/",
+  "prototypeCommit": "603cac0",
+  "viewportCssPixels": [
+    1440,
+    900
+  ],
+  "video": {
+    "durationSeconds": 48,
+    "fps": 25,
+    "codec": "H.264",
+    "audio": false,
+    "editing": "A continuous first 48-second excerpt; no internal cuts, compositing, or scene replacements."
+  },
+  "input": {
+    "mode": "recorded hand-video replay, NOT live webcam",
+    "source": "https://commons.wikimedia.org/wiki/File:Gesture_Pinch.ogv",
+    "originalFile": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Gesture_Pinch.ogv",
+    "author": "GRPH3B18",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "adaptations": [
+      "H.264 conversion",
+      "640x480 input canvas",
+      "0.6x playback speed"
+    ],
+    "path": "Recorded pixels -> browser MediaStream -> unchanged MediaPipe HandLandmarker -> existing GestureRules -> existing validated Zustand furniture actions",
+    "injectedLandmarks": false,
+    "directFurnitureStateMutation": false
+  },
+  "scope": "Interaction demonstration only. No live-webcam usability validation, user-study outcome, compliance certification, or verified accessibility audit. All measurement overlays are illustrative.",
+  "assets": [
+    {
+      "file": "door-open.png",
+      "demonstrates": "entry door open",
+      "bytes": 345039,
+      "sha256": "3629e26318d0ce36aa1108825fe19ce00bb55cd038ba7c30fcd6376abf6593ec"
+    },
+    {
+      "file": "layout-b.png",
+      "demonstrates": "Layout B selected",
+      "bytes": 346455,
+      "sha256": "97caaf511c5589347162fc420f25708de58bac188b41f43c7cc6f4ccac832a29"
+    },
+    {
+      "file": "furniture-gesture.png",
+      "demonstrates": "bed held and moved by recorded hand-video inference",
+      "bytes": 368950,
+      "sha256": "e3804630077e977989fb76e717d78b09878d42c9171427cc16d9569deec31438"
+    },
+    {
+      "file": "mobility-overlay.png",
+      "demonstrates": "illustrative mobility overlay after furniture movement",
+      "bytes": 344983,
+      "sha256": "d9b305f7bac2583b8bc55956457b01b6ac34d8cf59e68ae02a45b35b549dc60d"
+    },
+    {
+      "file": "chatham-walkthrough.mp4",
+      "demonstrates": "continuous 48-second app-window excerpt",
+      "bytes": 880897,
+      "sha256": "0e08b5fd3e1de3cdf1c3da9b405536de9ee7f62710051e0862022570e82b7084"
+    },
+    {
+      "file": "input-pinch.mp4",
+      "demonstrates": "adapted recorded input clip",
+      "bytes": 33203,
+      "sha256": "7278d37454df4bef78eb377a9f4eb570c8e9ba3dce4c97fe9b07f63fe4b13f33"
+    },
+    {
+      "file": "walkthrough.vtt",
+      "demonstrates": "English action-description captions",
+      "bytes": 775,
+      "sha256": "28fa01a72489c88dabc7e9b76f443a5c9ad1509aa0ae5bf39b61282a2dce91da"
+    }
+  ]
+}
